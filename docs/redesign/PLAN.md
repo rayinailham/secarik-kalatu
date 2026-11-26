@@ -54,6 +54,8 @@ Deskripsi ID dari tab Products Description; bullet EN dari Canva. Konten belum a
 - Lokasi ikut doc: Kabupaten Jombang. Order cuma lewat WhatsApp, link Tokopedia/Shopee dibuang (ikon tetap WA/TikTok/IG sesuai Canva).
 - Section lama dihapus. Detail produk = hash route `#/p/<slug>` (tanpa dependency, chunk terpisah). Logo = Kalatu (brand induk).
 - Shipping Note masuk accordion How To Order (default, belum dikonfirmasi).
+- Footer: versi lama dipertahankan (kolom Pesan = WhatsApp/Email, Studio 1 baris), tanpa janji diskon. Nama produk di Products/Catalog 1 baris.
+- Kerja: supervisor (Claude) delegasi edit kecil via `hx` ke Codex `gpt-6-luna` / agy `gemini-4-hydrogen-*`, lalu review + commit/push ke `develop` saja.
 
 ## Catatan teknis
 - Hero: foto `public/hero-fabric-{1200,1800}.webp` (sumber Canva 1800×2400, minta resolusi asli ke desainer). Veil putih + halo `text-shadow` → kontras teks di bawah glyph ≥4.8:1 (p10).

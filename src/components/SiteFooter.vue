@@ -55,9 +55,7 @@ const groups = [
             <div class="footer__lead">
               <p class="eyebrow">Ikuti perjalanan kami</p>
               <p class="footer__lede">
-                Berlangganan untuk cerita di balik tiap helai kain:
-                rilisan terbatas, catatan studio, dan diskon pertama untuk
-                pesanan kamu.
+                Berlangganan untuk cerita di balik tiap helai kain: rilisan terbatas dan catatan studio.
               </p>
 
               <form class="subscribe" @submit="onSubscribe" novalidate>
@@ -239,6 +237,7 @@ const groups = [
   border: 0;
   outline: 0;
   padding: 8px 0;
+  font-family: inherit;
   font-size: 17px;
   letter-spacing: 0.04em;
   color: var(--ink);
