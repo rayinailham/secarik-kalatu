@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, onBeforeUnmount, ref } from 'vue'
 import { gsap } from 'gsap'
+import { HERO_SRC, HERO_SRCSET } from '../data/hero'
 
 // Intro — spinning ring of cards (technique: gionatannese.com intro: orbit ring,
 // fast-spin ramp, staggered collapse to centre) handing off to a single image that
@@ -10,7 +11,6 @@ import { gsap } from 'gsap'
 const KEY = 'introPlayed'
 // shortcut: 320px thumbs (cards are <=120 CSS px wide); full-size files made every card a 3.4MP decode + 13.6MB texture.
 const cards = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `/Past Catalog/thumb/${n}.webp`)
-const HERO = '/hero-2-2560.webp' // last = top of the stack = the image that grows; same URL as HeroSection so they share one decode
 
 // shortcut: skip on repeat visit in same tab (like noart) and on reduced-motion.
 let skip = false
@@ -51,7 +51,6 @@ onMounted(async () => {
   const el = root.value
   const items = [...el.querySelectorAll('.intro__card')]
   const heroEl = items[items.length - 1]
-  const heroImg = heroEl.querySelector('img')
   const veil = heroEl.querySelector('.intro__veil')
   const others = items.slice(0, -1)
   const ui = el.querySelectorAll('.intro__ui')
@@ -172,13 +171,7 @@ onMounted(async () => {
     }, 'bleed+=0.2')
     tl.to(others, { autoAlpha: 0, duration: 0.5, ease: 'power2.in' }, '<')
     tl.to(ui, { autoAlpha: 0, duration: 0.5, ease: 'power2.in' }, '<')
-    // match the hero's treatment so the swap to <HeroSection> is invisible
-    tl.fromTo(
-      heroImg,
-      { filter: 'brightness(1) contrast(1) saturate(1)' }, // explicit: GSAP tweens from "none" via 0
-      { filter: 'brightness(0.78) contrast(1.05) saturate(0.85)', duration: 0.8, ease: 'power4.inOut' },
-      '<',
-    )
+    // fade in the hero's light veil so the swap to <HeroSection> is invisible
     tl.to(veil, { opacity: 1, duration: 0.8, ease: 'power4.inOut' }, '<')
     tl.add(finish)
   }, el)
@@ -197,7 +190,7 @@ onBeforeUnmount(() => {
       <img :src="src" alt="" decoding="async" />
     </div>
     <div class="intro__card intro__card--hero">
-      <img :src="HERO" alt="" decoding="async" />
+      <img :src="HERO_SRC" :srcset="HERO_SRCSET" sizes="100vw" alt="" decoding="async" />
       <div class="intro__veil"></div>
     </div>
 
@@ -242,20 +235,20 @@ onBeforeUnmount(() => {
   inset: 0;
   opacity: 0;
   pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.35) 0%,
-    rgba(0, 0, 0, 0.25) 40%,
-    rgba(0, 0, 0, 0.78) 100%
-  );
+  /* identical to HeroSection .hero__veil */
+  background:
+    radial-gradient(60% 42% at 50% 22%, rgba(255, 255, 255, 0.74), rgba(255, 255, 255, 0) 72%),
+    radial-gradient(75% 42% at 50% 88%, rgba(255, 255, 255, 0.84), rgba(255, 255, 255, 0) 74%);
+}
+.intro__card--hero img {
+  object-position: center 47%; /* same crop as HeroSection */
 }
 .intro__ui {
   position: absolute;
   z-index: 2000;
   opacity: 0;
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.26em;
+  font-size: 13px;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
   mix-blend-mode: difference;
   color: #fff;
@@ -282,5 +275,13 @@ onBeforeUnmount(() => {
   height: 100%;
   width: 0;
   background: #fff;
+}
+@media (max-width: 767px) {
+  /* portrait crop puts the dark tweed behind the logo: lift it more */
+  .intro__veil {
+    background:
+      radial-gradient(90% 30% at 50% 20%, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0) 75%),
+      radial-gradient(90% 32% at 50% 88%, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0) 75%);
+  }
 }
 </style>

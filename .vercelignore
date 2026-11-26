@@ -5,6 +5,9 @@ node_modules
 dist
 .vite
 
+# Design docs / source assets (not served)
+docs
+
 # Git / IDE
 .git
 .vscode

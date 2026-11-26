@@ -1,28 +1,43 @@
 /* ========================================================================
-   Secarik Kalatu — global styles
-   Premium utilitarian minimalism, warm monochrome, editorial-craft.
+   Secarik Kalatu — global styles (redesign v2, tokens from the Canva design)
    ======================================================================== */
 
-/* Editorial italic serif: EB Garamond (Google Fonts) — closest readily
-   available match to Essays1743 in flavor (oldstyle, contrasted, refined). */
+/* Essays 1743 by John Stracke — OFL/LGPL dual licence (public/fonts/Essays1743-OFL.txt).
+   Official, unmodified WOFF files: subsetting/converting would make a "Modified Version"
+   that may not keep the Reserved Font Name. */
+@font-face {
+  font-family: 'Essays 1743';
+  src: url('/fonts/Essays1743.woff') format('woff');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Essays 1743';
+  src: url('/fonts/Essays1743-Italic.woff') format('woff');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
 
 /* ---------- design tokens ---------- */
 :root {
   --bg: #ffffff;
-  --bg-soft: #fbfaf7;
-  --ink: #1a1a1a;
-  --ink-soft: #4a4a4a;
-  --ink-muted: #8a8784;
-  --line: #e8e6e1;
-  --accent: #6b5d4f;
+  --bg-soft: #f8f4f1;
+  --ink: #735e58; /* Canva text colour */
+  --ink-soft: #7d6862;
+  --line: #e9e0dc;
+  --accent: #b36f2d; /* Kalatu logo copper — large text / marks only (≈4:1 on white) */
+  --wa: #25d366;
 
-  --serif: 'EB Garamond', 'Iowan Old Style', 'Cormorant Garamond', Georgia, serif;
-  --mono: 'DM Mono', 'Courier Prime', 'Courier New', Courier, monospace;
+  --serif: 'Essays 1743', 'EB Garamond', Georgia, serif;
 
-  --max: 1320px;
+  --max: 1200px;
   --gutter: clamp(20px, 4vw, 56px);
 
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 /* ---------- reset ---------- */
@@ -45,11 +60,11 @@ html {
 body {
   background: var(--bg);
   color: var(--ink);
-  font-family: var(--mono);
-  font-size: 13px;
-  line-height: 1.6;
+  font-family: var(--serif);
+  font-size: 18px;
+  line-height: 1.55;
   font-weight: 400;
-  letter-spacing: 0.02em;
+  letter-spacing: 0;
   overflow-x: hidden;
 }
 
@@ -105,15 +120,10 @@ html.lenis body {
   font-weight: 400;
   letter-spacing: 0;
 }
-.mono {
-  font-family: var(--mono);
-}
 .eyebrow {
-  font-family: var(--mono);
-  font-size: 10.5px;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
   font-weight: 400;
 }
 
@@ -154,6 +164,17 @@ html.lenis body {
 
 /* ---------- selection ---------- */
 ::selection {
-  background: #1a1a1a;
+  background: var(--ink);
   color: #ffffff;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }

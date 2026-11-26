@@ -1,9 +1,11 @@
 <script setup>
 import { onMounted, onBeforeUnmount, ref } from 'vue'
 import { gsap } from 'gsap'
+import SocialLinks from './SocialLinks.vue'
+import { HERO_SRC, HERO_SRCSET } from '../data/hero'
 
-// Hero — full-bleed hero-2.webp with signature wordmark + lede centered.
-// Animated in via a single GSAP timeline once web fonts have settled.
+// Hero (Canva page 1, section 1): full-bleed fabric photo, Kalatu logo + tagline on top,
+// promise + pillars + socials at the bottom. Copy rises when the intro image bleeds full-screen.
 
 const root = ref(null)
 let ctx = null
@@ -11,53 +13,30 @@ let onReady = null
 
 onMounted(() => {
   if (!root.value) return
-
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   ctx = gsap.context((self) => {
-    const imgEl = self.selector('.hero__media img')[0]
     const img = self.selector('.hero__media img')
-    const sig = self.selector('.hero__signature')
-    const lede = self.selector('.hero__lede')
-    const cta = self.selector('.hero__shops')
-    const meta = self.selector('.hero__meta')
+    const parts = self.selector('[data-hero-part]')
 
-    // Initial state — kept in JS so SSR/static paint never flashes the final pose.
-    // 0.01, not 0: visibility:hidden / opacity:0 layers are skipped by the rasteriser, so the
-    // hero image and text were first decoded+rastered mid-intro (a ~50 ms stall at the hand-off).
-    // At 0.01 they are rastered up front while the intro still covers them.
+    // 0.01, not 0: opacity-0 layers are skipped by the rasteriser, so they would first be
+    // rastered mid-intro (a ~50 ms stall at the hand-off). At 0.01 they raster up front.
     gsap.set(img, { autoAlpha: 0.01 })
-    gsap.set(sig, { autoAlpha: 0.01, y: 22 })
-    gsap.set(lede, { autoAlpha: 0.01, y: 14 })
-    gsap.set(cta, { autoAlpha: 0.01, y: 10 })
-    gsap.set(meta, { autoAlpha: 0.01, y: -6 })
+    gsap.set(parts, { autoAlpha: 0.01, y: 16 })
 
     if (reduced) {
-      gsap.set([img, sig, lede, cta, meta], { autoAlpha: 1, y: 0, scale: 1, filter: 'none' })
+      gsap.set([img, parts], { autoAlpha: 1, y: 0 })
       return
     }
 
-    // Starts when the intro's image begins to bleed full-screen (IntroSection).
     const run = () => {
       gsap.set(img, { autoAlpha: 1 })
-
-      // Text animates in on its own track once fonts are ready.
-      const startText = () => {
-        const tl = gsap.timeline({ defaults: { ease: 'expo.out' } })
-        // no filter:blur() here — tweening it re-rendered the whole wordmark through a filter
-        // render pass every frame, 20-45 ms of GPU time per frame at 1440p during the bleed.
-        tl.to(sig, { autoAlpha: 1, y: 0, duration: 1.2 }, 0)
-          .to(lede, { autoAlpha: 1, y: 0, duration: 0.9 }, 0.5)
-          .to(cta, { autoAlpha: 1, y: 0, duration: 0.9 }, 0.7)
-          .to(meta, { autoAlpha: 1, y: 0, duration: 0.9 }, 0.75)
-      }
-
-      if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(startText).catch(startText)
-        setTimeout(startText, 1500)
-      } else {
-        startText()
-      }
+      const startText = () =>
+        gsap.to(parts, { autoAlpha: 1, y: 0, duration: 1, ease: 'expo.out', stagger: 0.08 })
+      let started = false
+      const once = () => !started && (started = true) && startText()
+      document.fonts?.ready.then(once, once)
+      setTimeout(once, 1200)
     }
 
     if (window.__introBleed) run()
@@ -76,90 +55,41 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section
-    ref="root"
-    class="hero"
-    aria-label="Secarik Kalatu — re-purpose leftover fabrics into something more"
-  >
+  <section ref="root" class="hero" aria-labelledby="hero-title">
     <div class="hero__media">
       <img
-        src="/hero-2-2560.webp"
-        alt="Secarik Kalatu — leftover fabrics turned into book sleeves and bookmarks"
+        :src="HERO_SRC"
+        :srcset="HERO_SRCSET"
+        sizes="100vw"
+        width="1800"
+        height="2400"
+        alt="Tumpukan kain sisa produksi berwarna krem, hijau, dan abu-abu"
         loading="eager"
+        fetchpriority="high"
         decoding="async"
       />
       <div class="hero__veil" aria-hidden="true"></div>
     </div>
 
     <div class="hero__top">
-      <h1 class="hero__signature serif">
-        <span class="visually-hidden">Secarik Kalatu — book sleeves &amp; bookmark upcycled fabric, slow-made di Bandung. </span>
-        <span aria-hidden="true">secarik<span class="hero__signature-dot">.</span>kalatu</span>
+      <h1 id="hero-title" class="hero__title">
+        <img
+          class="hero__logo"
+          src="/brand/logo-kalatu.webp"
+          width="501"
+          height="244"
+          alt="Kalatu"
+          data-hero-part
+        />
+        <span class="visually-hidden">secarik.kalatu: </span>
+        <span class="hero__tagline" data-hero-part>for a little more life</span>
       </h1>
-      <div class="hero__meta mono" aria-hidden="true">
-        <span>BANDUNG · IDN</span>
-        <span class="hero__dot">·</span>
-        <span>SLOW-MADE</span>
-      </div>
     </div>
 
-    <div class="hero__caption">
-      <p class="hero__lede mono">
-        re-purpose leftover fabrics into something more.
-      </p>
-      <ul class="hero__shops" role="list">
-        <li>
-          <a
-            class="hero__shop hero__shop--tokopedia"
-            href="https://www.tokopedia.com/kalatustudio"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Kunjungi Kalatu Studio di Tokopedia"
-          >
-            <img
-              src="/svg/tokopedia-svgrepo-com.svg"
-              alt=""
-              aria-hidden="true"
-              loading="lazy"
-            />
-            <span class="hero__shop-label">Tokopedia</span>
-          </a>
-        </li>
-        <li>
-          <a
-            class="hero__shop hero__shop--shopee"
-            href="https://shopee.co.id/secarik.kalatu"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Kunjungi Secarik Kalatu di Shopee"
-          >
-            <img
-              src="/svg/shopee-svgrepo-com.svg"
-              alt=""
-              aria-hidden="true"
-              loading="lazy"
-            />
-            <span class="hero__shop-label">Shopee</span>
-          </a>
-        </li>
-        <li>
-          <a
-            class="hero__shop hero__shop--tiktok"
-            href="https://www.tiktok.com/@secarik.kalatu"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Kunjungi Secarik Kalatu di TikTok"
-          >
-            <img
-              src="/svg/tiktok-svgrepo-outlined-com.svg"
-              alt=""
-              aria-hidden="true"
-              loading="lazy"
-            />
-            <span class="hero__shop-label">TikTok</span>
-          </a>
-        </li>
-      </ul>
+    <div class="hero__bottom">
+      <p class="hero__lede" data-hero-part>upcycling leftover fabrics into your next little treasure</p>
+      <p class="hero__pillars" data-hero-part>slow-made <span aria-hidden="true">|</span> upcycled <span aria-hidden="true">|</span> less-waste</p>
+      <div data-hero-part><SocialLinks /></div>
     </div>
   </section>
 </template>
@@ -169,12 +99,15 @@ onBeforeUnmount(() => {
   position: relative;
   width: 100%;
   height: 100dvh;
-  min-height: 620px;
-  background: #0c0c0c;
+  min-height: 560px;
   overflow: hidden;
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  text-align: center;
+  color: var(--ink);
+  background: var(--bg-soft);
 }
 
 .hero__media {
@@ -186,218 +119,97 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 75%;
-  filter: brightness(0.78) contrast(1.05) saturate(0.85);
-  transform-origin: center;
-  will-change: transform, opacity;
+  object-position: center 47%; /* Canva crop */
+  will-change: opacity;
 }
-
+/* Light veil: brown copy stays legible on the busy fabric without darkening the photo.
+   Same gradient as the intro's final frame (IntroSection .intro__veil). */
 .hero__veil {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.35) 0%,
-    rgba(0, 0, 0, 0.25) 40%,
-    rgba(0, 0, 0, 0.78) 100%
-  );
   pointer-events: none;
+  background:
+    radial-gradient(60% 42% at 50% 22%, rgba(255, 255, 255, 0.74), rgba(255, 255, 255, 0) 72%),
+    radial-gradient(75% 42% at 50% 88%, rgba(255, 255, 255, 0.84), rgba(255, 255, 255, 0) 74%);
 }
 
-.hero__top {
-  position: absolute;
-  z-index: 2;
-  top: clamp(24px, 4.5vh, 56px);
-  left: 0;
-  right: 0;
-  width: 100%;
-  text-align: center;
-  padding: 0 var(--gutter);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  color: #f6f3ec;
-}
-
-.hero__caption {
+.hero__top,
+.hero__bottom {
   position: relative;
   z-index: 2;
-  width: 100%;
-  text-align: center;
-  padding: 0 var(--gutter) clamp(40px, 7vh, 88px);
+  padding-inline: var(--gutter);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
-  color: #f6f3ec;
+}
+/* soft local halo: keeps the brown copy ≥4.5:1 even over the darkest weave under it */
+.hero__top,
+.hero__bottom {
+  text-shadow:
+    0 0 2px rgba(255, 255, 255, 0.95),
+    0 0 10px rgba(255, 255, 255, 0.9),
+    0 0 22px rgba(255, 255, 255, 0.75);
+}
+.hero__top {
+  padding-top: clamp(40px, 9vh, 110px);
+}
+.hero__bottom {
+  padding-bottom: clamp(28px, 6vh, 64px);
+  gap: 6px;
 }
 
-.hero__signature {
-  font-family: var(--serif);
-  font-style: italic;
-  font-weight: 500;
-  font-size: clamp(34px, 4.6vw, 58px);
-  line-height: 1;
-  letter-spacing: -0.005em;
-  color: #f6f3ec;
+.hero__title {
   margin: 0;
-  will-change: transform, opacity, filter;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-weight: 400;
+}
+.hero__logo {
+  width: clamp(170px, 19vw, 300px);
+  height: auto;
+  will-change: transform, opacity;
+}
+.hero__tagline {
+  margin-top: 0.2em;
+  font-style: italic;
+  font-size: clamp(22px, 2.4vw, 36px);
+  line-height: 1.2;
+  will-change: transform, opacity;
 }
 
 .hero__lede {
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  color: rgba(246, 243, 236, 0.78);
   margin: 0;
-  max-width: none;
-  line-height: 1.6;
-  white-space: nowrap;
+  font-size: clamp(20px, 2.2vw, 34px);
+  line-height: 1.25;
+  text-wrap: balance;
+  max-width: 28ch;
   will-change: transform, opacity;
 }
-
-.hero__shops {
-  list-style: none;
-  margin: 6px 0 0;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 22px;
-  will-change: transform, opacity;
-}
-.hero__shop {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  color: #f6f3ec;
-  text-decoration: none;
-  outline: none;
-  -webkit-tap-highlight-color: transparent;
-  opacity: 0.78;
-  transition:
-    opacity 280ms var(--ease),
-    transform 280ms var(--ease);
-}
-.hero__shop img {
-  width: 24px;
-  height: 24px;
-  display: block;
-  object-fit: contain;
-  filter: brightness(0) invert(1);
-}
-.hero__shop--tiktok img {
-  transform: translateY(1px);
-}
-.hero__shop:hover,
-.hero__shop:focus-visible {
-  opacity: 1;
-  transform: translateY(-1px);
-}
-.hero__shop:focus-visible {
-  outline: 1px solid rgba(246, 243, 236, 0.7);
-  outline-offset: 6px;
-}
-.hero__shop-label {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 50%;
-  transform: translate(-50%, 4px);
-  white-space: nowrap;
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #0c0c0c;
-  background: #f6f3ec;
-  padding: 6px 10px;
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    opacity 240ms var(--ease),
-    transform 240ms var(--ease);
-}
-.hero__shop:hover .hero__shop-label,
-.hero__shop:focus-visible .hero__shop-label {
-  opacity: 1;
-  transform: translate(-50%, 0);
-}
-
-.hero__cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 14px;
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: rgba(246, 243, 236, 0.78);
-  text-decoration: none;
-  margin-top: 6px;
-  -webkit-tap-highlight-color: transparent;
-  will-change: transform, opacity;
-}
-.hero__cta:focus-visible {
-  outline: 1px solid rgba(246, 243, 236, 0.7);
-  outline-offset: 6px;
-}
-.hero__cta-arrow {
-  display: inline-block;
-  font-size: 15px;
-  line-height: 1;
-  transform: translate(-5px, -0.5px);
-  transition: transform 500ms var(--ease);
-}
-.hero__cta:hover .hero__cta-arrow,
-.hero__cta:focus-visible .hero__cta-arrow {
-  transform: translate(-2px, -0.5px);
-}
-
-.hero__meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 10px;
-  letter-spacing: 0.26em;
-  text-transform: uppercase;
-  color: rgba(246, 243, 236, 0.92);
-  will-change: transform, opacity;
-}
-.hero__dot {
-  opacity: 0.5;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-@media (max-width: 640px) {
-  .hero__signature {
-    font-size: 38px;
-  }
+@media (min-width: 768px) {
   .hero__lede {
-    font-size: 11px;
-    max-width: 32ch;
-    white-space: normal;
-    text-wrap: balance;
-    line-height: 1.65;
+    max-width: none;
   }
-  .hero__meta {
-    font-size: 9.5px;
-    letter-spacing: 0.2em;
+}
+.hero__pillars {
+  margin: 0;
+  font-size: clamp(15px, 1.4vw, 21px);
+  color: var(--ink-soft);
+  will-change: transform, opacity;
+}
+.hero__pillars span {
+  margin-inline: 0.35em;
+}
+.hero__bottom [data-hero-part]:last-child {
+  margin-top: 4px;
+  will-change: transform, opacity;
+}
+@media (max-width: 767px) {
+  /* portrait crop puts the dark tweed behind the logo: lift it more */
+  .hero__veil {
+    background:
+      radial-gradient(90% 30% at 50% 20%, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0) 75%),
+      radial-gradient(90% 32% at 50% 88%, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0) 75%);
   }
 }
 </style>
