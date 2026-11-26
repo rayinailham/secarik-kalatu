@@ -24,10 +24,7 @@ function move(direction) {
         <li v-for="product in PRODUCTS" :key="product.slug">
           <a class="highlights__card" :href="`#/p/${product.slug}`">
             <ProductPhoto :src="product.photos[0]" :alt="`${product.name} ${product.type}`" />
-            <span class="highlights__caption">
-              <span>{{ product.name }}</span>
-              <span v-for="word in product.type.split(' ')" :key="word">{{ word }}</span>
-            </span>
+            <span class="highlights__caption">{{ product.name }} {{ product.type }}</span>
           </a>
         </li>
       </ul>
@@ -43,10 +40,10 @@ h2 { margin: 0 0 clamp(32px, 5vw, 64px); text-align: center; font-size: clamp(36
 .highlights__track { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 48px) / 3); column-gap: 24px; list-style: none; margin: 0; padding: 6px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 6px; scrollbar-width: none; }
 .highlights__track::-webkit-scrollbar { display: none; }
 .highlights__track li { min-width: 0; scroll-snap-align: start; }
-.highlights__card { display: block; text-align: center; transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out); }
+.highlights__card { display: block; container-type: inline-size; text-align: center; transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out); }
 :is(img, .photo-pending) { width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; background: var(--bg-soft); }
-.highlights__caption { display: block; margin-top: 20px; font-size: clamp(20px, 2.4vw, 28px); line-height: 1.3; }
-.highlights__caption span { display: block; }
+/* one line, same size for every card: 7cqi fits the longest name ("Emmy Embroidered Mirror Charm", 13.86em) */
+.highlights__caption { display: block; margin-top: 20px; font-size: min(clamp(20px, 2.4vw, 28px), 7cqi); line-height: 1.3; white-space: nowrap; }
 .highlights__arrow { width: 44px; height: 44px; padding: 0; font-size: 48px; line-height: 1; transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out); }
 a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 a:active, button:active { transform: scale(0.97); }
