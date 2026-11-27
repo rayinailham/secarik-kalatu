@@ -1,16 +1,23 @@
 <script setup>
 import ProductPhoto from './ProductPhoto.vue'
 import { computed, onMounted, ref } from 'vue'
+import gsap from 'gsap'
 import { getProduct } from '../data/products'
 import { waLink } from '../data/contact'
+import { useScrollMotion } from '../composables/useScrollMotion'
 import VariantPreview from './VariantPreview.vue'
 
-const props = defineProps({ slug: { type: String, required: true } })
+const props = defineProps({
+  slug: { type: String, required: true },
+  animateGallery: Boolean,
+})
 const product = computed(() => getProduct(props.slug))
 const title = computed(() => `${product.value.name} ${product.value.type}`)
 const photoIndex = ref(0)
 const selectedVariant = ref(null)
 const heading = ref(null)
+const galleryPhoto = ref(null)
+const variants = ref(null)
 const hasSizeChart = computed(() => {
   const chart = product.value.sizeChart
   return chart?.rows.length > 0 && chart.rows.every((row) =>
@@ -23,7 +30,18 @@ function movePhoto(direction) {
   photoIndex.value = (photoIndex.value + direction + count) % count
 }
 
-onMounted(() => heading.value?.focus({ preventScroll: true }))
+onMounted(() => {
+  heading.value?.focus({ preventScroll: true })
+})
+
+useScrollMotion((reveal, atMount) => {
+  if (props.animateGallery && atMount) {
+    gsap.fromTo(galleryPhoto.value, { autoAlpha: 0, y: 16 }, {
+      autoAlpha: 1, y: 0, duration: 0.9, ease: 'power2.out', clearProps: 'transform,opacity,visibility',
+    })
+  }
+  if (variants.value) reveal(variants.value.children, { start: 90, batch: 2, stagger: 0.08 })
+})
 </script>
 
 <template>
@@ -32,7 +50,9 @@ onMounted(() => heading.value?.focus({ preventScroll: true }))
     <div class="product__overview">
       <div class="product__gallery" role="group" :aria-label="`Foto ${title}`">
         <button v-if="product.photos.length > 1" type="button" aria-label="Foto sebelumnya" @click="movePhoto(-1)">‹</button>
-        <ProductPhoto :src="product.photos[photoIndex]" :alt="`${title}, foto ${photoIndex + 1}`" eager />
+        <span ref="galleryPhoto" class="product__photo">
+          <ProductPhoto :src="product.photos[photoIndex]" :alt="`${title}, foto ${photoIndex + 1}`" eager />
+        </span>
         <button v-if="product.photos.length > 1" type="button" aria-label="Foto berikutnya" @click="movePhoto(1)">›</button>
         <span v-if="product.photos.length > 1" class="visually-hidden" aria-live="polite">Foto {{ photoIndex + 1 }} dari {{ product.photos.length }}</span>
       </div>
@@ -58,7 +78,7 @@ onMounted(() => heading.value?.focus({ preventScroll: true }))
 
     <details class="product__section" open>
       <summary><span aria-hidden="true">›</span> Available Pieces</summary>
-      <ul v-if="product.variants.length" class="product__variants">
+      <ul v-if="product.variants.length" ref="variants" class="product__variants">
         <li v-for="variant in product.variants" :key="variant.name">
           <button type="button" class="product__variant" aria-haspopup="dialog" @click="selectedVariant = variant">
             <ProductPhoto :src="variant.photo" :alt="`${title}, varian ${variant.name}`" width="300" height="400" />
@@ -80,7 +100,8 @@ onMounted(() => heading.value?.focus({ preventScroll: true }))
 .product__back { display: inline-flex; min-height: 44px; align-items: center; margin-bottom: clamp(24px, 5vw, 64px); font-size: 22px; }
 .product__overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 72px); align-items: start; }
 .product__gallery { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; }
-.product__gallery > :is(img, .photo-pending) { grid-column: 2; grid-row: 1; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: var(--bg-soft); }
+.product__photo { grid-column: 2; grid-row: 1; }
+.product__photo > :is(img, .photo-pending), .product__variant :is(img, .photo-pending) { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: var(--bg-soft); }
 .product__gallery > button { grid-row: 1; width: 44px; height: 44px; padding: 0; font-size: 48px; line-height: 1; }
 .product__gallery > button:first-child { grid-column: 1; }
 .product__gallery > button:nth-of-type(2) { grid-column: 3; }
@@ -96,7 +117,7 @@ summary > span { display: inline-block; transition: transform 180ms var(--ease-o
 details[open] > summary > span { transform: rotate(90deg); }
 .product__variants { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px; padding: 0; margin: 28px 0 0; }
 .product__variant { display: block; width: 100%; padding: 0; font-size: 20px; line-height: 1.3; text-align: center; }
-.product__variant :is(img, .photo-pending) { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: var(--bg-soft); margin-bottom: 12px; }
+.product__variant > :is(img, .photo-pending) { margin-bottom: 12px; }
 .product__empty { margin-top: 20px; }
 .product__contact { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 20px; border: 1px solid var(--ink); }
 .product__table { overflow-x: auto; margin-top: 24px; }

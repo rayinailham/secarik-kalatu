@@ -1,7 +1,6 @@
 <script setup>
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useLenis } from './composables/useLenis'
-import { useReveal } from './composables/useReveal'
 import { useHashRoute } from './composables/useHashRoute'
 import { getProduct } from './data/products'
 import IntroSection from './components/IntroSection.vue'
@@ -17,11 +16,10 @@ provide('lenis', lenis)
 const { slug } = useHashRoute()
 const product = computed(() => getProduct(slug.value))
 const showIntro = !window.location.hash.startsWith('#/p/')
+const hasNavigated = ref(false)
 const ProductDetail = defineAsyncComponent(() => import('./components/ProductDetail.vue'))
 // A direct product visit skips the intro; the hero must also be ready on return.
 if (!showIntro) window.__introDone = window.__introBleed = true
-useReveal()
-
 async function syncScroll() {
   await nextTick()
   lenis.value?.resize()
@@ -33,18 +31,23 @@ async function syncScroll() {
   if (target) document.getElementById('catalog-heading')?.focus({ preventScroll: true })
 }
 
-watch(slug, syncScroll, { flush: 'post' })
-onMounted(() => {
-  window.addEventListener('intro-done', syncScroll)
+watch(slug, () => {
+  hasNavigated.value = true
   syncScroll()
 })
-onBeforeUnmount(() => window.removeEventListener('intro-done', syncScroll))
+onMounted(() => {
+  if (!window.__introDone) window.addEventListener('intro-done', syncScroll, { once: true })
+  syncScroll()
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('intro-done', syncScroll)
+})
 </script>
 
 <template>
   <IntroSection v-if="showIntro" />
   <main class="page">
-    <ProductDetail v-if="product" :key="slug" :slug="slug" />
+    <ProductDetail v-if="product" :key="slug" :slug="slug" :animate-gallery="hasNavigated" />
     <template v-else>
       <HeroSection />
       <ProductsHighlight />

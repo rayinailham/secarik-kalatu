@@ -73,5 +73,16 @@ a:active { transform: scale(0.97); }
 dt { color: var(--ink-soft); }
 dd { margin: 0; }
 @media (hover: hover) and (pointer: fine) { a:hover { opacity: 0.9; } summary:hover { text-decoration: underline; text-underline-offset: 5px; } }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+    .faq { interpolate-size: allow-keywords; }
+    details::details-content {
+      block-size: 0;
+      overflow: clip;
+      transition: block-size 200ms var(--ease-out), content-visibility 200ms allow-discrete;
+    }
+    details[open]::details-content { block-size: auto; transition-duration: 280ms; }
+  }
+}
 @media (prefers-reduced-motion: reduce) { a, summary > span { transition: none; } a:active { transform: none; } }
 </style>

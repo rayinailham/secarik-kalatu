@@ -1,12 +1,22 @@
 <script setup>
 import ProductPhoto from './ProductPhoto.vue'
+import { ref } from 'vue'
 import { PRODUCTS } from '../data/products'
+import { useScrollMotion } from '../composables/useScrollMotion'
+
+const heading = ref(null)
+const grid = ref(null)
+
+useScrollMotion((reveal) => {
+  reveal([heading.value], { y: 18 })
+  reveal(grid.value.children, { start: 90, batch: 2, stagger: 0.08 })
+})
 </script>
 
 <template>
   <section id="catalog" class="catalog shell" aria-labelledby="catalog-heading">
-    <h2 id="catalog-heading" tabindex="-1">Catalog</h2>
-    <ul class="catalog__grid">
+    <h2 id="catalog-heading" ref="heading" tabindex="-1">Catalog</h2>
+    <ul ref="grid" class="catalog__grid">
       <li v-for="product in PRODUCTS" :key="product.slug">
         <a :href="`#/p/${product.slug}`">
           <ProductPhoto :src="product.photos[0]" :alt="`${product.name} ${product.type}`" />

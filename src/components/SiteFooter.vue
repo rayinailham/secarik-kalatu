@@ -1,9 +1,15 @@
 <script setup>
 import { ref } from 'vue'
 import { EMAIL, waLink } from '../data/contact'
+import { useScrollMotion } from '../composables/useScrollMotion'
 
 const year = new Date().getFullYear()
 const email = ref('')
+const feature = ref(null)
+
+useScrollMotion((reveal) => {
+  reveal([feature.value], { start: 88 })
+})
 
 const onSubscribe = (e) => {
   e.preventDefault()
@@ -158,7 +164,7 @@ const groups = [
       </div>
 
       <!-- Right: full-bleed editorial image -->
-      <div class="footer__feature" aria-hidden="true">
+      <div ref="feature" class="footer__feature" aria-hidden="true">
         <img
           src="/footer-feature.webp"
           alt=""

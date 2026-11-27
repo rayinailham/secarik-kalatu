@@ -62,5 +62,8 @@ Deskripsi ID dari tab Products Description; bullet EN dari Canva. Konten belum a
 - Produk tanpa foto asli → tile "foto menyusul" (`ProductPhoto.vue`), bukan foto produk lain. Size chart disembunyikan sampai angkanya terisi.
 - FPS (headed Chrome, RTX 3060, 2560×1440@165, build prod): scroll 0–1% miss vsync (main lama 8–10%, max 115 ms); intro setara main (miss 1-vsync sporadis = noise).
 
+- Scroll motion = gaya production lama (owner lebih suka daripada tirai/per-huruf): elemen utuh fade dari transparan + drift kecil, `power2.out` 1.2–1.6 s (judul y18, kartu carousel x-60, catalog/varian per baris y24, foto footer y24). Trigger IntersectionObserver sekali (`useScrollMotion.js`), elemen yang sudah terlihat tidak disembunyikan, reduced-motion = statis. Panah carousel glide `power3.inOut`, FAQ `::details-content` (Chromium saja). FPS (skill `web-fps-check`): baru ≤ sebelum animasi, jauh di bawah main lama (max 30 ms vs 218 ms).
+- Favicon: huruf K dari logo Kalatu di tile putih (`favicon.ico` 16/32/48, `favicon-32.png`, `apple-touch-icon.png`).
+
 ## Open questions (sisa)
 7. Konten dari desainer: foto produk/varian, angka size chart, daftar varian + stok, bullet EN untuk Pikat/Tulo/Alita/Emmy, grid final mobile, UX "how to adopt".

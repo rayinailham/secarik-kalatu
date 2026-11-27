@@ -1,5 +1,6 @@
 import { onMounted, onBeforeUnmount, shallowRef } from 'vue'
 import Lenis from 'lenis'
+import gsap from 'gsap'
 
 /**
  * Lenis smooth scroll composable.
@@ -9,12 +10,7 @@ import Lenis from 'lenis'
  */
 export function useLenis(options = {}) {
   const lenisRef = shallowRef(null)
-  let rafId = 0
-
-  const raf = (time) => {
-    lenisRef.value?.raf(time)
-    rafId = requestAnimationFrame(raf)
-  }
+  const raf = (time) => lenisRef.value?.raf(time * 1000)
 
   onMounted(() => {
     lenisRef.value = new Lenis({
@@ -26,11 +22,11 @@ export function useLenis(options = {}) {
       touchMultiplier: 1.4,
       ...options,
     })
-    rafId = requestAnimationFrame(raf)
+    gsap.ticker.add(raf)
   })
 
   onBeforeUnmount(() => {
-    cancelAnimationFrame(rafId)
+    gsap.ticker.remove(raf)
     lenisRef.value?.destroy()
     lenisRef.value = null
   })

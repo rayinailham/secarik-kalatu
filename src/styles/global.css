@@ -98,6 +98,10 @@ button {
   border: 0;
   cursor: pointer;
 }
+a:active, button:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) {
+  a:active, button:active { transform: none; }
+}
 
 /* ---------- lenis ---------- */
 html.lenis,
@@ -139,27 +143,6 @@ html.lenis body {
   background: var(--line);
   border: 0;
   margin: 0;
-}
-
-/* ---------- utility motion ---------- */
-.reveal {
-  opacity: 0;
-  transform: translateY(14px);
-  transition:
-    opacity 900ms var(--ease),
-    transform 900ms var(--ease);
-  will-change: opacity, transform;
-}
-.reveal.is-in {
-  opacity: 1;
-  transform: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .reveal {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
 }
 
 /* ---------- selection ---------- */
