@@ -16,6 +16,7 @@ build
 out
 .output
 .vite
+.svelte-kit
 *.local
 
 # ===== Cache =====
@@ -89,42 +90,42 @@ test-results
 
 # ===== Unused public images =====
 # Whole unused series folders
-public/04-19 - Porta Rona Series/
-public/04-25 - Pusta Update/
-public/05-02 - Porta Membiru Series/
+static/04-19 - Porta Rona Series/
+static/04-25 - Pusta Update/
+static/05-02 - Porta Membiru Series/
 
-# 26-05 series — keep only 1-5 (referenced in SeriesSpotlightSection.vue)
-public/26-05 - Porta Iris Series/*
-!public/26-05 - Porta Iris Series/1.jpg
-!public/26-05 - Porta Iris Series/2.jpg
-!public/26-05 - Porta Iris Series/3.jpg
-!public/26-05 - Porta Iris Series/4.jpg
-!public/26-05 - Porta Iris Series/5.jpg
-!public/26-05 - Porta Iris Series/1.webp
-!public/26-05 - Porta Iris Series/2.webp
-!public/26-05 - Porta Iris Series/3.webp
-!public/26-05 - Porta Iris Series/4.webp
-!public/26-05 - Porta Iris Series/5.webp
+# 26-05 series — keep only 1-5
+static/26-05 - Porta Iris Series/*
+!static/26-05 - Porta Iris Series/1.jpg
+!static/26-05 - Porta Iris Series/2.jpg
+!static/26-05 - Porta Iris Series/3.jpg
+!static/26-05 - Porta Iris Series/4.jpg
+!static/26-05 - Porta Iris Series/5.jpg
+!static/26-05 - Porta Iris Series/1.webp
+!static/26-05 - Porta Iris Series/2.webp
+!static/26-05 - Porta Iris Series/3.webp
+!static/26-05 - Porta Iris Series/4.webp
+!static/26-05 - Porta Iris Series/5.webp
 
-# Past Catalog — keep only 1-9 (referenced in ArchiveSection.vue)
-public/Past Catalog/*
-!public/Past Catalog/1.jpg
-!public/Past Catalog/2.jpg
-!public/Past Catalog/3.jpg
-!public/Past Catalog/4.jpg
-!public/Past Catalog/5.jpg
-!public/Past Catalog/6.jpg
-!public/Past Catalog/7.jpg
-!public/Past Catalog/8.jpg
-!public/Past Catalog/9.jpg
-!public/Past Catalog/1.webp
-!public/Past Catalog/2.webp
-!public/Past Catalog/3.webp
-!public/Past Catalog/4.webp
-!public/Past Catalog/5.webp
-!public/Past Catalog/6.webp
-!public/Past Catalog/7.webp
-!public/Past Catalog/8.webp
-!public/Past Catalog/9.webp
-# 320px intro-card thumbs (IntroSection.vue)
-!public/Past Catalog/thumb/
+# Past Catalog — keep only 1-9
+static/Past Catalog/*
+!static/Past Catalog/1.jpg
+!static/Past Catalog/2.jpg
+!static/Past Catalog/3.jpg
+!static/Past Catalog/4.jpg
+!static/Past Catalog/5.jpg
+!static/Past Catalog/6.jpg
+!static/Past Catalog/7.jpg
+!static/Past Catalog/8.jpg
+!static/Past Catalog/9.jpg
+!static/Past Catalog/1.webp
+!static/Past Catalog/2.webp
+!static/Past Catalog/3.webp
+!static/Past Catalog/4.webp
+!static/Past Catalog/5.webp
+!static/Past Catalog/6.webp
+!static/Past Catalog/7.webp
+!static/Past Catalog/8.webp
+!static/Past Catalog/9.webp
+# 320px intro-card thumbs (IntroSection.svelte)
+!static/Past Catalog/thumb/

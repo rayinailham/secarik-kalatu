@@ -1,4 +1,4 @@
-<script setup>
+<script>
 import { SOCIALS } from '../data/contact'
 
 // Icon paths: Simple Icons (CC0), 24×24 viewBox.
@@ -12,25 +12,25 @@ const PATHS = {
 }
 </script>
 
-<template>
-  <ul class="socials" role="list">
-    <li v-for="s in SOCIALS" :key="s.id">
+<ul class="socials" role="list">
+  {#each SOCIALS as s (s.id)}
+    <li>
       <a
         class="socials__link"
-        :href="s.href"
+        href={s.href}
         target="_blank"
         rel="noopener noreferrer"
-        :aria-label="`secarik.kalatu di ${s.label}`"
+        aria-label={`secarik.kalatu di ${s.label}`}
       >
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
-          <path :d="PATHS[s.id]" fill="currentColor" />
+          <path d={PATHS[/** @type {keyof typeof PATHS} */ (s.id)]} fill="currentColor" />
         </svg>
       </a>
     </li>
-  </ul>
-</template>
+  {/each}
+</ul>
 
-<style scoped>
+<style>
 .socials {
   list-style: none;
   margin: 0;
@@ -52,13 +52,13 @@ const PATHS = {
 .socials__link:active {
   transform: scale(0.94);
 }
-.socials__link:focus-visible {
-  outline: 1px solid currentColor;
-  outline-offset: 2px;
-}
 @media (hover: hover) and (pointer: fine) {
   .socials__link:hover {
     opacity: 0.7;
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .socials__link { transition: none; }
+  .socials__link:active { transform: none; }
 }
 </style>

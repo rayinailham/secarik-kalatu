@@ -2,7 +2,7 @@
    Secarik Kalatu — global styles (redesign v2, tokens from the Canva design)
    ======================================================================== */
 
-/* Essays 1743 by John Stracke — OFL/LGPL dual licence (public/fonts/Essays1743-OFL.txt).
+/* Essays 1743 by John Stracke — OFL/LGPL dual licence (static/fonts/Essays1743-OFL.txt).
    Official, unmodified WOFF files: subsetting/converting would make a "Modified Version"
    that may not keep the Reserved Font Name. */
 @font-face {
@@ -17,6 +17,13 @@
   src: url('/fonts/Essays1743-Italic.woff') format('woff');
   font-weight: 400;
   font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Fraunces';
+  src: url('/fonts/fraunces-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
   font-display: swap;
 }
 
@@ -98,9 +105,42 @@ button {
   border: 0;
   cursor: pointer;
 }
-a:active, button:active { transform: scale(0.97); }
+:is(a, button, summary, input, h1[tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+:is(a, button, summary) {
+  -webkit-tap-highlight-color: transparent;
+}
+:is(a, button:enabled, summary):active { transform: scale(0.97); }
+button:disabled { cursor: default; }
 @media (prefers-reduced-motion: reduce) {
-  a:active, button:active { transform: none; }
+  :is(a, button:enabled, summary):active { transform: none; }
+}
+
+/* Snapshots crossfade independently of the shared photo's transform. */
+::view-transition { pointer-events: none; }
+::view-transition-group(*) {
+  animation-name: none;
+  animation-duration: 260ms;
+  animation-timing-function: var(--ease-out);
+  transform-origin: top left;
+}
+::view-transition-group(root) { animation-duration: 240ms; }
+::view-transition-image-pair(*) { isolation: isolate; }
+::view-transition-old(*), ::view-transition-new(*) {
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: plus-lighter;
+}
+::view-transition-old(*) { animation-name: snapshot-out; }
+::view-transition-new(*) { animation-name: snapshot-in; }
+@keyframes snapshot-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes snapshot-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+    animation-duration: 0s;
+  }
 }
 
 /* ---------- lenis ---------- */
@@ -119,6 +159,17 @@ html.lenis body {
 }
 
 /* ---------- type primitives ---------- */
+:is(.highlights h2, .catalog h2, .product h1, .product__section summary, .page-error h1) {
+  font-family: "Fraunces", var(--serif);
+  font-weight: 400;
+  letter-spacing: -0.022em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+:is(.highlights h2, .catalog h2) { font-size: clamp(35px, 4.2vw, 54px); }
+:is(.product h1, .page-error h1) { font-size: clamp(31px, 3.9vw, 48px); }
+.product__section summary { font-size: clamp(24px, 2.6vw, 30px); letter-spacing: -0.012em; }
+
 .serif {
   font-family: var(--serif);
   font-weight: 400;

@@ -1,100 +1,110 @@
-<script setup>
-import { onMounted, onBeforeUnmount, ref } from 'vue'
+<script>
+import { onMount } from 'svelte'
 import { gsap } from 'gsap'
-import SocialLinks from './SocialLinks.vue'
+import SocialLinks from './SocialLinks.svelte'
 import { HERO_SRC, HERO_SRCSET } from '../data/hero'
 
 // Hero (Canva page 1, section 1): full-bleed fabric photo, Kalatu logo + tagline on top,
 // promise + pillars + socials at the bottom. Copy rises when the intro image bleeds full-screen.
 
-const root = ref(null)
-let ctx = null
-let onReady = null
+/** @type {HTMLElement} */
+let root
 
-onMounted(() => {
-  if (!root.value) return
+onMount(() => {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const img = root.querySelectorAll('.hero__media img')
+  const parts = root.querySelectorAll('[data-hero-part]')
+  let frame = 0
+  let timeout = 0
+  let cancelled = false
 
-  ctx = gsap.context((self) => {
-    const img = self.selector('.hero__media img')
-    const parts = self.selector('[data-hero-part]')
-
-    // 0.01, not 0: opacity-0 layers are skipped by the rasteriser, so they would first be
-    // rastered mid-intro (a ~50 ms stall at the hand-off). At 0.01 they raster up front.
+  const ctx = gsap.context(() => {
+    // 0.01 prerenders the hero layers before the handoff.
     gsap.set(img, { autoAlpha: 0.01 })
     gsap.set(parts, { autoAlpha: 0.01, y: 16 })
 
-    if (reduced) {
-      gsap.set([img, parts], { autoAlpha: 1, y: 0 })
-      return
-    }
+    if (reduced) gsap.set([img, parts], { autoAlpha: 1, y: 0 })
+  }, root)
 
-    const run = () => {
-      gsap.set(img, { autoAlpha: 1 })
-      const startText = () =>
-        gsap.to(parts, { autoAlpha: 1, y: 0, duration: 1, ease: 'expo.out', stagger: 0.08 })
-      let started = false
-      const once = () => !started && (started = true) && startText()
-      document.fonts?.ready.then(once, once)
-      setTimeout(once, 1200)
+  const animate = ctx.add(null, () => {
+    gsap.set(img, { autoAlpha: 1 })
+    const startText = ctx.add(null, () =>
+      gsap.to(parts, { autoAlpha: 1, y: 0, duration: 1, ease: 'expo.out', stagger: 0.08 }))
+    let started = false
+    const once = () => {
+      if (started || cancelled) return
+      started = true
+      clearTimeout(timeout)
+      startText()
     }
+    document.fonts?.ready.then(once, once)
+    timeout = window.setTimeout(once, 1200)
+  })
 
+  const run = () => {
+    cancelAnimationFrame(frame)
+    window.removeEventListener('intro-bleed', run)
+    animate()
+  }
+  if (!reduced) {
     if (window.__introBleed) run()
     else {
-      onReady = run
-      window.addEventListener('intro-bleed', onReady, { once: true })
+      window.addEventListener('intro-bleed', run, { once: true })
+      // A skipped intro sets the handoff flags as soon as the component mounts.
+      frame = requestAnimationFrame(() => {
+        if (window.__introBleed) run()
+      })
     }
-  }, root.value)
-})
-
-onBeforeUnmount(() => {
-  if (onReady) window.removeEventListener('intro-bleed', onReady)
-  ctx?.revert()
-  ctx = null
+  }
+  return () => {
+    cancelled = true
+    cancelAnimationFrame(frame)
+    clearTimeout(timeout)
+    window.removeEventListener('intro-bleed', run)
+    ctx.revert()
+  }
 })
 </script>
 
-<template>
-  <section ref="root" class="hero" aria-labelledby="hero-title">
-    <div class="hero__media">
+<section bind:this={root} class="hero" aria-labelledby="hero-title">
+  <div class="hero__media">
+    <img
+      src={HERO_SRC}
+      srcset={HERO_SRCSET}
+      sizes="100vw"
+      width="1800"
+      height="2400"
+      alt="Tumpukan kain sisa produksi berwarna krem, hijau, dan abu-abu"
+      loading="eager"
+      fetchpriority="high"
+      decoding="async"
+    />
+    <div class="hero__veil" aria-hidden="true"></div>
+  </div>
+
+  <div class="hero__top">
+    <h1 id="hero-title" class="hero__title">
       <img
-        :src="HERO_SRC"
-        :srcset="HERO_SRCSET"
-        sizes="100vw"
-        width="1800"
-        height="2400"
-        alt="Tumpukan kain sisa produksi berwarna krem, hijau, dan abu-abu"
-        loading="eager"
-        fetchpriority="high"
-        decoding="async"
+        class="hero__logo"
+        src="/brand/logo-kalatu.webp"
+        width="501"
+        height="244"
+        alt="Kalatu"
+        data-hero-part
       />
-      <div class="hero__veil" aria-hidden="true"></div>
-    </div>
+      <span class="visually-hidden">secarik.kalatu: </span>
+      <span class="hero__tagline" data-hero-part>for a little more life</span>
+    </h1>
+  </div>
 
-    <div class="hero__top">
-      <h1 id="hero-title" class="hero__title">
-        <img
-          class="hero__logo"
-          src="/brand/logo-kalatu.webp"
-          width="501"
-          height="244"
-          alt="Kalatu"
-          data-hero-part
-        />
-        <span class="visually-hidden">secarik.kalatu: </span>
-        <span class="hero__tagline" data-hero-part>for a little more life</span>
-      </h1>
-    </div>
+  <div class="hero__bottom">
+    <p class="hero__lede" data-hero-part>upcycling leftover fabrics into your next little treasure</p>
+    <p class="hero__pillars" data-hero-part>slow-made <span aria-hidden="true">|</span> upcycled <span aria-hidden="true">|</span> less-waste</p>
+    <div data-hero-part><SocialLinks /></div>
+  </div>
+</section>
 
-    <div class="hero__bottom">
-      <p class="hero__lede" data-hero-part>upcycling leftover fabrics into your next little treasure</p>
-      <p class="hero__pillars" data-hero-part>slow-made <span aria-hidden="true">|</span> upcycled <span aria-hidden="true">|</span> less-waste</p>
-      <div data-hero-part><SocialLinks /></div>
-    </div>
-  </section>
-</template>
-
-<style scoped>
+<style>
 .hero {
   position: relative;
   width: 100%;

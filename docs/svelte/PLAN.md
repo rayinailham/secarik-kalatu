@@ -1,0 +1,44 @@
+# SvelteKit rewrite + admin console — secarik.kalatu
+
+Branch `svelte` (from `develop` @ 4ff0c66). Vue version stays on `develop` as fallback. `main` = production (Vercel auto-deploy): never push/merge without the owner.
+Read this first every session / after compact. Update checklist + Status only, no logs.
+
+**Status (2026-12-12):** S0, S1, S2 done. Font study done (owner picks). Next: S2b (font + page transitions + UX pass) and S3.
+
+## Locked decisions (owner, 2026-12-12)
+- Rewrite in **SvelteKit 2 + Svelte 5**, `@sveltejs/adapter-vercel`. One app: public site + `/admin` + server routes. No separate backend.
+- **Supabase** project `secarik-kalatu` (org wistech, Free, Asia-Pacific): `https://pyihpqdfcsvxqnrmhttu.supabase.co`. Dashboard: https://supabase.com/dashboard/project/pyihpqdfcsvxqnrmhttu
+- **Admin login = username + strong password** (no email, no Supabase Auth). Credentials for the owner: `~/.config/secarik-kalatu/admin-credentials.txt` (0600, never commit).
+- Owner (2026-12-12): "sok aja sampe beres" → supervisor may commit per phase on `svelte` and push `svelte` (Preview deploy only). Never `main`.
+- Work split: Claude = supervisor (plan, review, Supabase dashboard via zen-bridge); **Codex** writes code; FPS checks by **Codex** with skill `web-fps-check` (agy currently unreliable).
+- Everything from redesign v2 carries over unchanged: Canva look, Essays 1743, colours, intro (`IntroSection`) timing, hero, soft scroll reveals, WhatsApp ordering. See `docs/redesign/PLAN.md`.
+
+## Env (`.env.local`, gitignored; same names in Vercel later)
+`PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (server only; owner pastes it), `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` (`scrypt:<saltB64>:<hashB64>`, Node `crypto.scryptSync(pw, salt, 64, {N:16384,r:8,p:1})`), `SESSION_SECRET`.
+
+## Architecture
+- Routes: `/` home, `/p/[slug]` product detail (SSR, per-product title/description/OG), `/admin/login`, `/admin` (+ sub pages). Old `#/p/<slug>` links redirect client-side to `/p/<slug>`.
+- Public data: `+page.server.js` reads Supabase with the publishable key (RLS = read published only). Vercel ISR, expiration 60 s → admin changes live within a minute.
+- Admin writes: SvelteKit form actions on the server with `SUPABASE_SECRET_KEY`. Guard in `hooks.server.js` for `/admin/**` (signed HttpOnly Secure SameSite=Strict session cookie, 12 h). Login: constant-time compare, scrypt verify, fixed delay on failure.
+- Photos: Supabase Storage public bucket `photos`. Admin resizes in the browser (canvas → webp, max 1600 px + 480 px thumb) before upload, so no image server.
+- Keep-alive: Free projects pause after 7 idle days → Vercel cron (daily) hits `/api/keepalive` (one tiny select).
+
+## Schema (S1)
+`products` (slug unique, name, type, desc_id, bullets text[], sizes text[], sort, published, highlight), `product_photos` (product_id, path, thumb_path, width, height, sort), `variants` (product_id, name, sizes text[], photo_path, thumb_path, status available|booked|sold, sort), `size_chart_rows` (product_id, size, product_size, book_fit, sort), `faq` (title, body, sort), `settings` (key pk, value jsonb: wa number, wa template, email, socials). RLS on all; anon/authenticated = select published only; no client writes.
+
+## Phases
+- [x] S0 — branch, Supabase project, env, admin credentials, plan
+- [x] S1 — schema + RLS + storage bucket + seed from `src/data/products.js` & FAQ (SQL in `supabase/migrations/`, applied via dashboard SQL editor)
+- [x] S2 — SvelteKit scaffold + pixel/motion-parity port of the public site with local data (intro, hero, carousel, catalog, `/p/[slug]`, FAQ, footer, reveals, Lenis)
+- [ ] S2b — owner asks (2026-12-12): companion font = **Fraunces 400 for headings** (owner picked 2026-12-12; section h2, product h1, detail section summaries; Essays stays for everything else), smooth page transitions home ↔ `/p/[slug]` (View Transitions: photo morphs catalog tile → detail gallery; instant under reduced motion), UX detail pass with `emil-design-eng` (press states, focus, hit areas, timing, empty/loading states)
+- [ ] S3 — public data from Supabase (+ ISR, keep-alive cron, hash redirect, per-product meta)
+- [ ] S4 — admin console: entry = small boxed "Admin" button top-right of the public site (owner, 2026-12-12) → `/admin/login`; login, products, photos upload, variants & status, size chart, FAQ, settings, preview
+- [ ] S5 — QA (owner 2026-12-12: supervisor personally reviews admin + whole site on phones — full-bleed images/hero, safe-area/notch, 100dvh, horizontal overflow, tap targets, thumb reach, keyboard covering inputs, iOS zoom on inputs <16px, sticky/fixed bars, landscape): build, click-through, a11y/antislop gate, FPS A/B vs `develop` (web-fps-check), Vercel preview + env
+- FPS gate (owner 2026-12-12: WAJIB; measured by the supervisor itself — owner: "lu yg ngukur, codex mah kecil limitnya"; still only via `web-fps-check` scripts + its safety rules): after S2b, after S4, and final in S5 — skill `web-fps-check` at 2560x1440@165 Hz, home scroll + catalog→detail transition + back, Svelte vs `develop` (Vue). Pass = no worse than develop and max frame ≤ 25 ms; otherwise fix before moving on.
+- [ ] S6 — owner review → Sifa fills content → merge decision
+
+## Handoff
+- When S4 works on the Preview URL: send the admin URL + username + password to the owner's own WhatsApp chat "Rayina Ilham" via zen-bridge (owner request 2026-12-12). Credentials go browser-side straight from `~/.config/secarik-kalatu/admin-credentials.txt`, never printed in the agent transcript. Do not read any messages in that chat.
+
+## Open
+- `SUPABASE_SECRET_KEY` must be pasted by the owner into `.env.local` (and Vercel env) before S3/S4 can write.

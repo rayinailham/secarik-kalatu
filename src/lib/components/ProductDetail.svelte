@@ -1,0 +1,156 @@
+<script>
+import { waLink } from '../data/contact'
+import { useScrollMotion } from '../motion/useScrollMotion'
+import ProductPhoto from './ProductPhoto.svelte'
+import VariantPreview from './VariantPreview.svelte'
+
+/** @typedef {typeof import('../data/products').PRODUCTS[number]} Product */
+/** @type {{ product: Product }} */
+const { product } = $props()
+const title = $derived(`${product.name} ${product.type}`)
+let photoIndex = $state(0)
+/** @type {Product['variants'][number] | null} */
+let selectedVariant = $state(null)
+let animatePreview = $state(false)
+/** @type {HTMLUListElement | undefined} */
+let variants = $state()
+const sizeChart = $derived.by(() => {
+  const chart = product.sizeChart
+  if (chart?.rows.length && chart.rows.every((row) =>
+    [row.size, row.product, row.bookFit].every((value) => value != null && String(value).trim() !== ''),
+  )) return chart
+  return null
+})
+
+/** @param {number} direction */
+function movePhoto(direction) {
+  const count = product.photos.length
+  photoIndex = (photoIndex + direction + count) % count
+}
+
+useScrollMotion((reveal) => {
+  if (variants) reveal(variants.children, { start: 90, batch: 2, stagger: 0.08 })
+})
+</script>
+
+<article class="product shell">
+  <a href="/#catalog" data-sveltekit-keepfocus class="product__back">‹ Catalog</a>
+  <div class="product__overview">
+    <div class="product__gallery" role="group" aria-label={`Foto ${title}`}>
+      {#if product.photos.length > 1}
+        <button type="button" aria-label="Foto sebelumnya" onclick={() => movePhoto(-1)}>‹</button>
+      {/if}
+      <span class="product__photo">
+        <ProductPhoto src={product.photos[photoIndex]} alt={`${title}, foto ${photoIndex + 1}`} eager />
+      </span>
+      {#if product.photos.length > 1}
+        <button type="button" aria-label="Foto berikutnya" onclick={() => movePhoto(1)}>›</button>
+        <span class="visually-hidden" aria-live="polite">Foto {photoIndex + 1} dari {product.photos.length}</span>
+      {/if}
+    </div>
+    <div class="product__copy">
+      <h1 id="product-heading" tabindex="-1">{title}</h1>
+      {#if product.bullets.length}
+        <ul lang="en">
+          {#each product.bullets as bullet (bullet)}
+            <li>{bullet}</li>
+          {/each}
+        </ul>
+      {:else}
+        <p>{product.descId}</p>
+      {/if}
+    </div>
+  </div>
+
+  {#if sizeChart}
+    <details class="product__section" open>
+      <summary><span aria-hidden="true">›</span> Size Chart</summary>
+      <div class="product__table">
+        <table>
+          <caption class="visually-hidden">Size Chart {title}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Size</th>
+              {#each sizeChart.columns as column (column)}
+                <th scope="col">{column}</th>
+              {/each}
+            </tr>
+          </thead>
+          <tbody>
+            {#each sizeChart.rows as row (row.size)}
+              <tr><th scope="row">{row.size}</th><td>{row.product}</td><td>{row.bookFit}</td></tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  {/if}
+
+  <details class="product__section" open>
+    <summary><span aria-hidden="true">›</span> Available Pieces</summary>
+    {#if product.variants.length}
+      <ul bind:this={variants} class="product__variants">
+        {#each product.variants as variant (variant.name)}
+          <li>
+            <button type="button" class="product__variant" aria-haspopup="dialog" onclick={(event) => {
+              event.currentTarget.focus({ preventScroll: true })
+              animatePreview = event.detail > 0
+              selectedVariant = variant
+            }}>
+              <ProductPhoto src={variant.photo} alt="" width={300} height={400} />
+              <span>{variant.name}{#if variant.sizes.length}, size {variant.sizes.join(', ')}{/if}</span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {:else}
+      <div class="product__empty">
+        <p>Varian segera hadir.</p>
+        <a class="product__contact" href={waLink(`hai kak! aku mau tanya soal ${title}`)} target="_blank" rel="noopener noreferrer">Tanya MinKala</a>
+      </div>
+    {/if}
+  </details>
+  {#if selectedVariant}
+    <VariantPreview {product} variant={selectedVariant} animateOpen={animatePreview} onClose={() => selectedVariant = null} />
+  {/if}
+</article>
+
+<style>
+.product { padding-block: 24px clamp(64px, 10vw, 128px); }
+.product__back { display: inline-flex; min-height: 44px; align-items: center; margin-bottom: clamp(24px, 5vw, 64px); font-size: 22px; }
+.product__overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 72px); align-items: start; }
+.product__gallery { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; }
+.product__photo { grid-column: 2; grid-row: 1; }
+.product__photo > :global(:is(img, .photo-pending)), .product__variant > :global(:is(img, .photo-pending)) { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: var(--bg-soft); }
+.product__gallery > button { grid-row: 1; width: 44px; height: 44px; padding: 0; font-size: 48px; line-height: 1; }
+.product__gallery > button:first-child { grid-column: 1; }
+.product__gallery > button:nth-of-type(2) { grid-column: 3; }
+h1 { margin: 0 0 24px; }
+.product__copy { font-size: clamp(19px, 2.1vw, 25px); }
+.product__copy ul { margin: 0; padding-left: 1.15em; }
+.product__copy li + li { margin-top: 12px; }
+.product__copy p { margin: 0; }
+.product__section { margin-top: clamp(48px, 7vw, 88px); }
+summary { display: flex; gap: 12px; align-items: center; min-height: 44px; list-style: none; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+summary > span { display: inline-block; transition: transform 180ms var(--ease-out); }
+details[open] > summary > span { transform: rotate(90deg); }
+.product__variants { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px; padding: 0; margin: 28px 0 0; }
+.product__variant { display: block; width: 100%; padding: 0; font-size: 20px; line-height: 1.3; text-align: center; text-wrap: balance; }
+.product__variant > :global(:is(img, .photo-pending)) { margin-bottom: 12px; }
+.product__empty { margin-top: 20px; }
+.product__contact { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 20px; border: 1px solid var(--ink); }
+.product__table { overflow-x: auto; margin-top: 24px; }
+table { width: 100%; border-collapse: collapse; text-align: center; }
+th, td { padding: 16px; border: 1px solid var(--line); font-weight: 400; }
+th { background: var(--bg-soft); }
+a, button, summary { transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { a:hover, button:hover, summary:hover { opacity: 0.9; } }
+@media (max-width: 700px) {
+  .product__overview { grid-template-columns: 1fr; }
+  .product__gallery { max-width: 480px; width: 100%; margin: 0 auto; }
+  .product__variants { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 14px; }
+  .product__variant { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { a, button, summary, summary > span { transition: none; } }
+</style>

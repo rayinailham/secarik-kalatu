@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- Structured data: Organization -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "@id": "https://secarik-kalatu.vercel.app/#organization",
+        "name": "secarik.kalatu",
+        "url": "https://secarik-kalatu.vercel.app/",
+        "logo": "https://secarik-kalatu.vercel.app/brand/logo-kalatu.webp",
+        "image": "https://secarik-kalatu.vercel.app/og.jpg",
+        "slogan": "for a little more life",
+        "description": "Upcycling leftover fabrics into your next little treasure. Book accessories dan tas dari kain sisa produksi, slow-made di Jombang.",
+        "parentOrganization": { "@type": "Organization", "name": "Kalatu" },
+        "email": "secarikalatu@gmail.com",
+        "telephone": "+6281223520579",
+        "address": {
+          "@type": "PostalAddress",
+          "addressRegion": "Jawa Timur",
+          "addressLocality": "Kabupaten Jombang",
+          "addressCountry": "ID"
+        },
+        "sameAs": [
+          "https://www.tiktok.com/@secarik.kalatu",
+          "https://www.instagram.com/secarik.kalatu/"
+        ]
+      }
+    </script>
+
+    <!-- Structured data: WebSite -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "@id": "https://secarik-kalatu.vercel.app/#website",
+        "url": "https://secarik-kalatu.vercel.app/",
+        "name": "secarik.kalatu",
+        "inLanguage": "id-ID",
+        "publisher": { "@id": "https://secarik-kalatu.vercel.app/#organization" }
+      }
+    </script>
+    %sveltekit.head%
+  </head>
+  <body data-sveltekit-preload-data="hover">
+    <div id="app" style="display: contents">%sveltekit.body%</div>
+  </body>
+</html>

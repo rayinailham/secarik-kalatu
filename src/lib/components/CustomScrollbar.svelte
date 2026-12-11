@@ -1,51 +1,52 @@
-<script setup>
-import { ref, watch, onBeforeUnmount } from 'vue'
+<script>
+import { onMount } from 'svelte'
 
-const props = defineProps({
-  lenis: { type: Object, default: null }, // shallowRef from useLenis
-})
+/** @type {{ lenis: import('lenis').default | null }} */
+const { lenis } = $props()
 
-const trackRef = ref(null)
-const thumbRef = ref(null)
+/** @type {HTMLDivElement} */
+let trackRef
+/** @type {HTMLDivElement} */
+let thumbRef
 
-const visible = ref(false)
-const active = ref(false) // hovered or dragging
-const dragging = ref(false)
+let visible = $state(false)
+let active = $state(false) // hovered or dragging
+let dragging = $state(false)
 
 let scrollY = 0
 let limit = 1
 let viewport = 1
 let trackH = 1
 let thumbH = 24
-let raf = 0
 
 let hideTimer = 0
 const showTransiently = () => {
-  visible.value = true
+  visible = true
   clearTimeout(hideTimer)
   hideTimer = setTimeout(() => {
-    if (!active.value && !dragging.value) visible.value = false
+    if (!active && !dragging) visible = false
   }, 1100)
 }
 
 const measure = () => {
   viewport = window.innerHeight
   limit = Math.max(1, document.documentElement.scrollHeight - viewport)
-  trackH = trackRef.value?.clientHeight || viewport
+  trackH = trackRef?.clientHeight || viewport
   // thumb height proportional to viewport / total, clamped
   const ratio = Math.min(1, viewport / (limit + viewport))
   thumbH = Math.max(36, Math.round(trackH * ratio))
 }
 
 const apply = () => {
-  if (!thumbRef.value) return
+  if (!thumbRef) return
   const max = trackH - thumbH
   const t = limit > 0 ? scrollY / limit : 0
   const y = Math.max(0, Math.min(max, t * max))
-  thumbRef.value.style.transform = `translate3d(0, ${y}px, 0)`
-  thumbRef.value.style.height = `${thumbH}px`
+  thumbRef.style.transform = `translate3d(0, ${y}px, 0)`
+  thumbRef.style.height = `${thumbH}px`
 }
 
+/** @param {import('lenis').default} e */
 const onLenisScroll = (e) => {
   scrollY = e?.scroll ?? window.scrollY
   apply()
@@ -54,7 +55,7 @@ const onLenisScroll = (e) => {
 
 // fallback for native scroll (e.g. while Lenis not yet initialized)
 const onWindowScroll = () => {
-  if (props.lenis?.value) return
+  if (lenis) return
   scrollY = window.scrollY
   apply()
   showTransiently()
@@ -65,146 +66,141 @@ const onResize = () => {
   apply()
 }
 
-let ro
-const attach = (lenisInstance) => {
-  if (!lenisInstance) return
+$effect(() => {
+  if (!lenis) return
   measure()
-  scrollY = lenisInstance.scroll || window.scrollY
+  scrollY = lenis.scroll || window.scrollY
   apply()
-  lenisInstance.on('scroll', onLenisScroll)
-}
-
-const detach = (lenisInstance) => {
-  if (!lenisInstance) return
-  lenisInstance.off?.('scroll', onLenisScroll)
-}
-
-watch(
-  () => props.lenis?.value,
-  (l, prev) => {
-    if (prev) detach(prev)
-    if (l) attach(l)
-  },
-  { immediate: true },
-)
+  return lenis.on('scroll', onLenisScroll)
+})
 
 // ---------- interaction ----------
+/** @param {number} p */
 const scrollToProgress = (p) => {
   const target = Math.max(0, Math.min(limit, p * limit))
-  const l = props.lenis?.value
-  if (l) l.scrollTo(target, { immediate: false, duration: 0.6 })
-  else window.scrollTo({ top: target, behavior: 'smooth' })
+  const l = lenis
+  const immediate = matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (l) l.scrollTo(target, { immediate, duration: 0.6 })
+  else window.scrollTo({ top: target, behavior: immediate ? 'instant' : 'smooth' })
 }
 
+/** @param {MouseEvent} e */
 const onTrackClick = (e) => {
-  if (e.target === thumbRef.value) return
-  const rect = trackRef.value.getBoundingClientRect()
+  if (e.target === thumbRef) return
+  const rect = trackRef.getBoundingClientRect()
   const y = e.clientY - rect.top - thumbH / 2
   const max = trackH - thumbH
+  if (max <= 0) return
   const p = Math.max(0, Math.min(1, y / max))
   scrollToProgress(p)
 }
 
 let dragOffset = 0
+/** @param {PointerEvent} e */
 const onThumbDown = (e) => {
+  if (!e.isPrimary || e.button !== 0) return
   e.preventDefault()
-  dragging.value = true
-  active.value = true
-  visible.value = true
-  const rect = thumbRef.value.getBoundingClientRect()
+  dragging = true
+  active = true
+  visible = true
+  const rect = thumbRef.getBoundingClientRect()
   dragOffset = e.clientY - rect.top
   window.addEventListener('pointermove', onDragMove)
   window.addEventListener('pointerup', onDragUp, { once: true })
+  window.addEventListener('pointercancel', onDragUp, { once: true })
   document.body.style.userSelect = 'none'
 }
 
+/** @param {PointerEvent} e */
 const onDragMove = (e) => {
-  const rect = trackRef.value.getBoundingClientRect()
+  const rect = trackRef.getBoundingClientRect()
   const y = e.clientY - rect.top - dragOffset
   const max = trackH - thumbH
+  if (max <= 0) return
   const p = Math.max(0, Math.min(1, y / max))
   // immediate jump while dragging for tactile feel
   const target = p * limit
-  const l = props.lenis?.value
+  const l = lenis
   if (l) l.scrollTo(target, { immediate: true })
   else window.scrollTo(0, target)
 }
 
 const onDragUp = () => {
-  dragging.value = false
+  dragging = false
   document.body.style.userSelect = ''
   window.removeEventListener('pointermove', onDragMove)
-  if (!active.value) {
+  window.removeEventListener('pointerup', onDragUp)
+  window.removeEventListener('pointercancel', onDragUp)
+  if (!active) {
     clearTimeout(hideTimer)
-    hideTimer = setTimeout(() => (visible.value = false), 800)
+    hideTimer = setTimeout(() => (visible = false), 800)
   }
 }
 
 const onEnter = () => {
-  active.value = true
-  visible.value = true
+  active = true
+  visible = true
   clearTimeout(hideTimer)
 }
 const onLeave = () => {
-  active.value = false
-  if (!dragging.value) {
+  active = false
+  if (!dragging) {
     clearTimeout(hideTimer)
-    hideTimer = setTimeout(() => (visible.value = false), 600)
+    hideTimer = setTimeout(() => (visible = false), 600)
   }
 }
 
-// ---------- lifecycle ----------
-window.addEventListener('scroll', onWindowScroll, { passive: true })
-window.addEventListener('resize', onResize)
+onMount(() => {
+  const track = trackRef
+  const thumb = thumbRef
+  track.addEventListener('click', onTrackClick)
+  for (const element of [track, thumb]) {
+    element.addEventListener('mouseenter', onEnter)
+    element.addEventListener('mouseleave', onLeave)
+  }
+  thumb.addEventListener('pointerdown', onThumbDown)
+  window.addEventListener('scroll', onWindowScroll, { passive: true })
+  window.addEventListener('resize', onResize)
 
-if (typeof ResizeObserver !== 'undefined') {
-  ro = new ResizeObserver(onResize)
-  // observe documentElement to react to content growth
-  ro.observe(document.documentElement)
-}
+  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(onResize)
+  observer?.observe(document.documentElement)
+  const raf = requestAnimationFrame(onResize)
 
-// initial measure after first paint
-raf = requestAnimationFrame(() => {
-  measure()
-  apply()
-})
-
-onBeforeUnmount(() => {
-  cancelAnimationFrame(raf)
-  clearTimeout(hideTimer)
-  window.removeEventListener('scroll', onWindowScroll)
-  window.removeEventListener('resize', onResize)
-  window.removeEventListener('pointermove', onDragMove)
-  ro?.disconnect()
-  detach(props.lenis?.value)
+  return () => {
+    if (dragging) onDragUp()
+    cancelAnimationFrame(raf)
+    clearTimeout(hideTimer)
+    track.removeEventListener('click', onTrackClick)
+    for (const element of [track, thumb]) {
+      element.removeEventListener('mouseenter', onEnter)
+      element.removeEventListener('mouseleave', onLeave)
+    }
+    thumb.removeEventListener('pointerdown', onThumbDown)
+    window.removeEventListener('scroll', onWindowScroll)
+    window.removeEventListener('resize', onResize)
+    observer?.disconnect()
+  }
 })
 </script>
 
-<template>
+<div
+  class="scrollbar"
+  class:is-visible={visible || active || dragging}
+  class:is-active={active || dragging}
+  aria-hidden="true"
+>
   <div
-    class="scrollbar"
-    :class="{ 'is-visible': visible || active || dragging, 'is-active': active || dragging }"
-    aria-hidden="true"
+    bind:this={trackRef}
+    class="scrollbar__track"
   >
     <div
-      ref="trackRef"
-      class="scrollbar__track"
-      @click="onTrackClick"
-      @mouseenter="onEnter"
-      @mouseleave="onLeave"
-    >
-      <div
-        ref="thumbRef"
-        class="scrollbar__thumb"
-        @pointerdown="onThumbDown"
-        @mouseenter="onEnter"
-        @mouseleave="onLeave"
-      ></div>
-    </div>
+      bind:this={thumbRef}
+      class="scrollbar__thumb"
+    ></div>
   </div>
-</template>
+</div>
 
-<style scoped>
+<style>
 .scrollbar {
   position: fixed;
   top: 18px;
@@ -273,12 +269,17 @@ onBeforeUnmount(() => {
   width: 4px;
   opacity: 1;
 }
+.scrollbar__thumb::after {
+  content: '';
+  position: absolute;
+  inset: 0 -5px;
+}
 
-@media (hover: none) {
-  /* stay subtle on touch */
-  .scrollbar {
+@media (pointer: coarse) {
+  .scrollbar.is-visible {
     right: 8px;
     width: 10px;
+    pointer-events: none;
   }
   .scrollbar__thumb {
     width: 2px;
