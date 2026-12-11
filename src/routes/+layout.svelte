@@ -9,6 +9,36 @@ import { motionQuery } from '$lib/motion/useScrollMotion'
 import '../styles/global.css'
 
 const { children } = $props()
+const admin = $derived(page.route.id?.startsWith('/admin') || page.url.pathname.startsWith('/admin'))
+const settings = $derived(admin ? undefined : page.data.settings)
+const organization = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "@id": "https://secarik-kalatu.vercel.app/#organization",
+  "name": "secarik.kalatu",
+  "url": "https://secarik-kalatu.vercel.app/",
+  "logo": "https://secarik-kalatu.vercel.app/brand/logo-kalatu.webp",
+  "image": "https://secarik-kalatu.vercel.app/og.jpg",
+  "slogan": "for a little more life",
+  "description": "Upcycling leftover fabrics into your next little treasure. Book accessories dan tas dari kain sisa produksi, slow-made di Jombang.",
+  "parentOrganization": {
+    "@type": "Organization",
+    "name": "Kalatu"
+  },
+  "address": {
+    "@type": "PostalAddress",
+    "addressRegion": "Jawa Timur",
+    "addressLocality": "Kabupaten Jombang",
+    "addressCountry": "ID"
+  }
+}
+const organizationMeta = $derived(settings
+  ? '<script type="application/ld+json">' + JSON.stringify({
+    ...organization, email: settings.email, telephone: '+' + settings.whatsapp,
+    sameAs: [settings.tiktok, settings.instagram],
+  }).replaceAll('<', '\\u003c') + '</' + 'script>'
+  : '')
+
 /** @type {import('lenis').default | null} */
 let lenis = $state.raw(null)
 setContext('lenis', () => lenis)
@@ -151,6 +181,16 @@ onNavigate((navigation) => {
 })
 
 afterNavigate(({ from, to }) => {
+  if (to.route.id?.startsWith('/admin')) {
+    scroll?.destroy()
+    scroll = undefined
+    lenis = null
+    return
+  }
+  if (!scroll) {
+    scroll = useLenis()
+    lenis = scroll.lenis
+  }
   lenis?.resize()
   if (to.url.pathname === '/') {
     if (from?.route.id !== '/p/[slug]') syncCatalog()
@@ -164,22 +204,24 @@ afterNavigate(({ from, to }) => {
   }
 })
 
+/** @type {ReturnType<typeof useLenis> | undefined} */
+let scroll
+
 onMount(() => {
-  const scroll = useLenis()
-  lenis = scroll.lenis
   window.addEventListener('intro-done', syncCatalog)
   return () => {
     window.removeEventListener('intro-done', syncCatalog)
-    scroll.destroy()
+    scroll?.destroy()
     lenis = null
   }
 })
 </script>
 
 <svelte:head>
+  {@html organizationMeta}
   <meta name="theme-color" content="#ffffff" />
   <meta name="author" content="Kalatu" />
-  <meta name="robots" content={page.status >= 400 ? 'noindex' : 'index, follow, max-image-preview:large, max-snippet:-1'} />
+  <meta name="robots" content={admin || page.status >= 400 ? 'noindex' : 'index, follow, max-image-preview:large, max-snippet:-1'} />
   <meta name="format-detection" content="telephone=no" />
 
   <link rel="icon" href="/favicon.ico" sizes="48x48" />
@@ -196,11 +238,14 @@ onMount(() => {
 <main class="page">
   {@render children()}
 </main>
-<SiteFooter />
-<CustomScrollbar {lenis} />
+{#if settings}
+  <SiteFooter {settings} />
+{/if}
+{#if !admin}<CustomScrollbar {lenis} />{/if}
 
 <style>
 .page {
+  position: relative;
   min-height: 100dvh;
   background: var(--bg);
   color: var(--ink);

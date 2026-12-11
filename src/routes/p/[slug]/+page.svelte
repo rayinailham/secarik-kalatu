@@ -1,4 +1,5 @@
 <script>
+import AdminEntry from '$lib/components/AdminEntry.svelte'
 import ProductDetail from '$lib/components/ProductDetail.svelte'
 
 /** @type {{ data: import('./$types').PageData }} */
@@ -7,7 +8,7 @@ const { product } = $derived(data)
 const productName = $derived(`${product.name} ${product.type}`)
 const title = $derived(`${productName} | secarik.kalatu`)
 const canonical = $derived(`https://secarik-kalatu.vercel.app/p/${product.slug}`)
-const image = $derived(`https://secarik-kalatu.vercel.app${product.photos[0] ?? '/og.jpg'}`)
+const image = $derived(new URL(product.photos[0] ?? '/og.jpg', canonical).href)
 const imageAlt = $derived(product.photos.length ? productName : 'Tumpukan kain sisa produksi berwarna krem, hijau, dan abu-abu')
 </script>
 
@@ -27,6 +28,7 @@ const imageAlt = $derived(product.photos.length ? productName : 'Tumpukan kain s
   <meta name="twitter:image:alt" content={imageAlt} />
 </svelte:head>
 
+<AdminEntry />
 {#key product.slug}
-  <ProductDetail {product} />
+  <ProductDetail {product} settings={data.settings} />
 {/key}

@@ -1,12 +1,12 @@
 <script>
-import { waLink } from '../data/contact'
+import { whatsappLink } from '../contact'
 import { useScrollMotion } from '../motion/useScrollMotion'
 import ProductPhoto from './ProductPhoto.svelte'
 import VariantPreview from './VariantPreview.svelte'
 
-/** @typedef {typeof import('../data/products').PRODUCTS[number]} Product */
-/** @type {{ product: Product }} */
-const { product } = $props()
+/** @typedef {Awaited<ReturnType<typeof import('../server/public-data').loadProducts>>[number]} Product */
+/** @type {{ product: Product, settings: import('../contact').Settings }} */
+const { product, settings } = $props()
 const title = $derived(`${product.name} ${product.type}`)
 let photoIndex = $state(0)
 /** @type {Product['variants'][number] | null} */
@@ -41,7 +41,7 @@ useScrollMotion((reveal) => {
         <button type="button" aria-label="Foto sebelumnya" onclick={() => movePhoto(-1)}>‹</button>
       {/if}
       <span class="product__photo">
-        <ProductPhoto src={product.photos[photoIndex]} alt={`${title}, foto ${photoIndex + 1}`} eager />
+        <ProductPhoto src={product.photos[photoIndex]} alt={`${title}, foto ${photoIndex + 1}`} {...product.dimensions[photoIndex]} eager />
       </span>
       {#if product.photos.length > 1}
         <button type="button" aria-label="Foto berikutnya" onclick={() => movePhoto(1)}>›</button>
@@ -52,7 +52,7 @@ useScrollMotion((reveal) => {
       <h1 id="product-heading" tabindex="-1">{title}</h1>
       {#if product.bullets.length}
         <ul lang="en">
-          {#each product.bullets as bullet (bullet)}
+          {#each product.bullets as bullet}
             <li>{bullet}</li>
           {/each}
         </ul>
@@ -77,7 +77,7 @@ useScrollMotion((reveal) => {
             </tr>
           </thead>
           <tbody>
-            {#each sizeChart.rows as row (row.size)}
+            {#each sizeChart.rows as row (row.id)}
               <tr><th scope="row">{row.size}</th><td>{row.product}</td><td>{row.bookFit}</td></tr>
             {/each}
           </tbody>
@@ -90,15 +90,18 @@ useScrollMotion((reveal) => {
     <summary><span aria-hidden="true">›</span> Available Pieces</summary>
     {#if product.variants.length}
       <ul bind:this={variants} class="product__variants">
-        {#each product.variants as variant (variant.name)}
+        {#each product.variants as variant (variant.id)}
           <li>
             <button type="button" class="product__variant" aria-haspopup="dialog" onclick={(event) => {
               event.currentTarget.focus({ preventScroll: true })
               animatePreview = event.detail > 0
               selectedVariant = variant
             }}>
-              <ProductPhoto src={variant.photo} alt="" width={300} height={400} />
+              <ProductPhoto src={variant.thumbnail} alt="" width={300} height={400} />
               <span>{variant.name}{#if variant.sizes.length}, size {variant.sizes.join(', ')}{/if}</span>
+              {#if variant.status !== 'available'}
+                <small class="product__status" lang="en">{variant.status}</small>
+              {/if}
             </button>
           </li>
         {/each}
@@ -106,16 +109,17 @@ useScrollMotion((reveal) => {
     {:else}
       <div class="product__empty">
         <p>Varian segera hadir.</p>
-        <a class="product__contact" href={waLink(`hai kak! aku mau tanya soal ${title}`)} target="_blank" rel="noopener noreferrer">Tanya MinKala</a>
+        <a class="product__contact" href={whatsappLink(settings.whatsapp, `hai kak! aku mau tanya soal ${title}`)} target="_blank" rel="noopener noreferrer">Tanya MinKala</a>
       </div>
     {/if}
   </details>
   {#if selectedVariant}
-    <VariantPreview {product} variant={selectedVariant} animateOpen={animatePreview} onClose={() => selectedVariant = null} />
+    <VariantPreview {product} {settings} variant={selectedVariant} animateOpen={animatePreview} onClose={() => selectedVariant = null} />
   {/if}
 </article>
 
 <style>
+.product__status { font-size: 14px; color: #8a532e; }
 .product { padding-block: 24px clamp(64px, 10vw, 128px); }
 .product__back { display: inline-flex; min-height: 44px; align-items: center; margin-bottom: clamp(24px, 5vw, 64px); font-size: 22px; }
 .product__overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 72px); align-items: start; }

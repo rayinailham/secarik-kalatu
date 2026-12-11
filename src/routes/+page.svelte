@@ -1,12 +1,13 @@
 <script>
-import { onMount } from 'svelte'
+import { onMount, tick } from 'svelte'
 import { navigating } from '$app/state'
+import AdminEntry from '$lib/components/AdminEntry.svelte'
 import IntroSection from '$lib/components/IntroSection.svelte'
 import HeroSection from '$lib/components/HeroSection.svelte'
 import ProductsHighlight from '$lib/components/ProductsHighlight.svelte'
 import CatalogGrid from '$lib/components/CatalogGrid.svelte'
 import FaqAccordion from '$lib/components/FaqAccordion.svelte'
-import { HERO_SRC, HERO_SRCSET } from '$lib/data/hero'
+import { HERO_SRC, HERO_SRCSET } from '$lib/hero'
 
 const title = 'secarik.kalatu | Book Accessories & Tas dari Kain Sisa, Slow-made di Jombang'
 const description = 'secarik.kalatu by Kalatu: upcycling leftover fabrics into your next little treasure. Book sleeves, book pouch, book band, dan tas dari kain sisa produksi. Slow-made, upcycled, less-waste. Pesan lewat WhatsApp.'
@@ -14,7 +15,10 @@ const socialTitle = 'secarik.kalatu | for a little more life'
 const socialDescription = 'Upcycling leftover fabrics into your next little treasure. Slow-made di Jombang, Jawa Timur.'
 const socialImage = 'https://secarik-kalatu.vercel.app/og.jpg'
 const socialImageAlt = 'Tumpukan kain sisa produksi berwarna krem, hijau, dan abu-abu'
+/** @type {{ data: import('./$types').PageData }} */
+const { data } = $props()
 let showIntro = $state(false)
+let showAdmin = $state(false)
 
 onMount(() => {
   const redirectLegacyProduct = () => {
@@ -23,9 +27,16 @@ onMount(() => {
     return !!slug
   }
 
-  showIntro = !redirectLegacyProduct() && !navigating.to && !window.__introDone
+  const legacy = redirectLegacyProduct()
+  const revealAdmin = () => showAdmin = true
+  showIntro = !legacy && !navigating.to && !window.__introDone
+  window.addEventListener('intro-done', revealAdmin)
+  tick().then(() => { if (!legacy && (!showIntro || window.__introDone)) revealAdmin() })
   window.addEventListener('hashchange', redirectLegacyProduct)
-  return () => window.removeEventListener('hashchange', redirectLegacyProduct)
+  return () => {
+    window.removeEventListener('hashchange', redirectLegacyProduct)
+    window.removeEventListener('intro-done', revealAdmin)
+  }
 })
 </script>
 
@@ -54,7 +65,10 @@ onMount(() => {
 {#if showIntro}
   <IntroSection />
 {/if}
-<HeroSection />
-<ProductsHighlight />
-<CatalogGrid />
-<FaqAccordion />
+<HeroSection settings={data.settings} />
+{#if showAdmin}<AdminEntry />{/if}
+{#if data.products.some((product) => product.highlight)}
+  <ProductsHighlight products={data.products.filter((product) => product.highlight)} />
+{/if}
+<CatalogGrid products={data.products} />
+{#if data.faq.length}<FaqAccordion entries={data.faq} />{/if}

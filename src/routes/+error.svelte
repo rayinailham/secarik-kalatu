@@ -8,7 +8,8 @@ import { page } from '$app/state'
 
 <section class="page-error shell" aria-labelledby="error-heading">
   <h1 id="error-heading" tabindex="-1">{page.status === 404 ? 'Halaman tidak ditemukan' : 'Halaman gagal dimuat'}</h1>
-  <a href="/#catalog" data-sveltekit-keepfocus>‹ Kembali ke katalog</a>
+  {#if page.status === 503}<p>Katalog sedang sulit dimuat. Coba lagi sebentar.</p>{/if}
+  <a href={page.status === 503 ? page.url.pathname : '/#catalog'} data-sveltekit-reload={page.status === 503} data-sveltekit-keepfocus>{page.status === 503 ? 'Muat ulang' : '‹ Kembali ke katalog'}</a>
 </section>
 
 <style>

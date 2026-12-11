@@ -1,6 +1,7 @@
 <script>
 import ProductPhoto from './ProductPhoto.svelte'
-import { PRODUCTS } from '../data/products'
+/** @type {{ products: Awaited<ReturnType<typeof import('../server/public-data').loadProducts>> }} */
+const { products } = $props()
 import { useScrollMotion } from '../motion/useScrollMotion'
 
 /** @type {HTMLHeadingElement} */
@@ -17,15 +18,16 @@ useScrollMotion((reveal) => {
 <section id="catalog" class="catalog shell" aria-labelledby="catalog-heading">
   <h2 id="catalog-heading" bind:this={heading} tabindex="-1">Catalog</h2>
   <ul bind:this={grid} class="catalog__grid">
-    {#each PRODUCTS as product (product.slug)}
+    {#each products as product (product.slug)}
       <li>
         <a data-product-card="catalog" href={`/p/${product.slug}`}>
-          <ProductPhoto src={product.photos[0]} alt="" />
+          <ProductPhoto src={product.thumbnails[0]} alt="" />
           <span class="catalog__caption">{product.name} {product.type}</span>
         </a>
       </li>
     {/each}
   </ul>
+  {#if !products.length}<p>Produk segera hadir.</p>{/if}
 </section>
 
 <style>

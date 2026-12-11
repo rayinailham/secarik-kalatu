@@ -1,11 +1,11 @@
 <script>
 import ProductPhoto from './ProductPhoto.svelte'
 import { getContext, onMount } from 'svelte'
-import { waVariantLink } from '../data/contact'
+import { orderMessage, whatsappLink } from '../contact'
 
-/** @typedef {typeof import('../data/products').PRODUCTS[number]} Product */
-/** @type {{ product: Product, variant: Product['variants'][number], animateOpen: boolean, onClose: () => void }} */
-const { product, variant, animateOpen, onClose } = $props()
+/** @typedef {Awaited<ReturnType<typeof import('../server/public-data').loadProducts>>[number]} Product */
+/** @type {{ product: Product, settings: import('../contact').Settings, variant: Product['variants'][number], animateOpen: boolean, onClose: () => void }} */
+const { product, settings, variant, animateOpen, onClose } = $props()
 /** @type {() => import('lenis').default | null} */
 const getLenis = getContext('lenis')
 /** @type {HTMLDialogElement} */
@@ -81,17 +81,22 @@ onMount(() => {
   <button class="preview__close" type="button" aria-label="Tutup preview varian" onclick={(event) => close(event.detail === 0)}>×</button>
   <div bind:this={content} class="preview__content">
     <ProductPhoto src={variant.photo} alt={`${title}, varian ${variant.name}`} width={900} height={1200} eager />
-    <a class="preview__order" href={waVariantLink(title, variant.name)} target="_blank" rel="noopener noreferrer" aria-label={`I want this! Tanya ${title} varian ${variant.name} di WhatsApp`}>
+    {#if variant.status === 'available'}
+    <a class="preview__order" href={whatsappLink(settings.whatsapp, orderMessage(settings.wa_template, title, variant.name))} target="_blank" rel="noopener noreferrer" aria-label={`I want this! Tanya ${title} varian ${variant.name} di WhatsApp`}>
       <svg viewBox="0 0 32 32" width="44" height="44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M27.5 15.5a12 12 0 0 1-17.9 10.4L3 28l2-6.4a12 12 0 1 1 22.5-6.1Z" />
         <path d="M11 9c-4 4 7 15 11 10l-4-3-2 2-3-3 2-2-3-4Z" stroke-linejoin="round" />
       </svg>
       <span>I want this!</span>
     </a>
+    {:else}
+      <p class="preview__status" lang="en">{variant.status}</p>
+    {/if}
   </div>
 </dialog>
 
 <style>
+.preview__status { margin: 0; padding: 7px 14px; text-align: center; background: var(--bg); color: #8a532e; }
 .preview { position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 64px 20px 20px; border: 0; background: transparent; color: var(--ink); overflow: auto; overscroll-behavior: contain; }
 .preview[open] { display: grid; place-items: center; }
 .preview::backdrop { background: color-mix(in srgb, var(--ink) 65%, transparent); backdrop-filter: blur(12px); opacity: 1; transition: opacity 220ms var(--ease-out); }

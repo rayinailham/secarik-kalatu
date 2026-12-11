@@ -2,5 +2,5 @@ import adapter from '@sveltejs/adapter-vercel'
 
 export default {
   compilerOptions: { runes: true },
-  kit: { adapter: adapter() },
+  kit: { adapter: adapter({ regions: ['sin1'] }) }, // Supabase is Asia-Pacific
 }

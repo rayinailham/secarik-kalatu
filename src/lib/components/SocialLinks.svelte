@@ -1,5 +1,13 @@
 <script>
-import { SOCIALS } from '../data/contact'
+import { whatsappLink } from '../contact'
+
+/** @type {{ settings: import('../contact').Settings }} */
+const { settings } = $props()
+const socials = $derived([
+  { id: 'whatsapp', label: 'WhatsApp', href: whatsappLink(settings.whatsapp) },
+  { id: 'tiktok', label: 'TikTok', href: settings.tiktok },
+  { id: 'instagram', label: 'Instagram', href: settings.instagram },
+])
 
 // Icon paths: Simple Icons (CC0), 24×24 viewBox.
 const PATHS = {
@@ -13,7 +21,7 @@ const PATHS = {
 </script>
 
 <ul class="socials" role="list">
-  {#each SOCIALS as s (s.id)}
+  {#each socials as s (s.id)}
     <li>
       <a
         class="socials__link"

@@ -1,9 +1,11 @@
 import { error } from '@sveltejs/kit'
-import { getProduct } from '$lib/data/products'
+import { loadProducts, loadSettings, publicRead } from '$lib/server/public-data'
+
+export const config = { isr: { expiration: 60 } }
 
 /** @type {import('./$types').PageServerLoad} */
-export function load({ params }) {
-  const product = getProduct(params.slug)
+export async function load({ params }) {
+  const [product] = await publicRead(() => loadProducts(params.slug))
   if (!product) error(404, 'Produk tidak ditemukan')
-  return { product }
+  return { product, settings: await publicRead(loadSettings) }
 }

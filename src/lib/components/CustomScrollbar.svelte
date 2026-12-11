@@ -23,7 +23,7 @@ let hideTimer = 0
 const showTransiently = () => {
   visible = true
   clearTimeout(hideTimer)
-  hideTimer = setTimeout(() => {
+  hideTimer = window.setTimeout(() => {
     if (!active && !dragging) visible = false
   }, 1100)
 }
@@ -133,7 +133,7 @@ const onDragUp = () => {
   window.removeEventListener('pointercancel', onDragUp)
   if (!active) {
     clearTimeout(hideTimer)
-    hideTimer = setTimeout(() => (visible = false), 800)
+    hideTimer = window.setTimeout(() => (visible = false), 800)
   }
 }
 
@@ -146,7 +146,7 @@ const onLeave = () => {
   active = false
   if (!dragging) {
     clearTimeout(hideTimer)
-    hideTimer = setTimeout(() => (visible = false), 600)
+    hideTimer = window.setTimeout(() => (visible = false), 600)
   }
 }
 

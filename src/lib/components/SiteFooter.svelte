@@ -1,5 +1,8 @@
 <script>
-import { EMAIL, waLink } from '../data/contact'
+import { whatsappLink } from '../contact'
+
+/** @type {{ settings: import('../contact').Settings }} */
+const { settings } = $props()
 import { useScrollMotion } from '../motion/useScrollMotion'
 
 const year = new Date().getFullYear()
@@ -16,7 +19,7 @@ const onSubscribe = (e) => {
   e.preventDefault()
   if (!email) return
   // shortcut: opens a draft in the visitor's email app, use a signup form when a mailing list exists.
-  const to = EMAIL
+  const to = settings.email
   const subject = encodeURIComponent('Ikut perjalanan secarik.kalatu')
   const body = encodeURIComponent(
     `Halo, saya ${email} mau ikut cerita secarik.kalatu.`
@@ -24,19 +27,19 @@ const onSubscribe = (e) => {
   window.location.href = `mailto:${to}?subject=${subject}&body=${body}`
 }
 
-const groups = [
+const groups = $derived([
   {
     heading: 'Pesan',
     items: [
-      { label: 'WhatsApp', href: waLink() },
-      { label: 'Email', href: `mailto:${EMAIL}` },
+      { label: 'WhatsApp', href: whatsappLink(settings.whatsapp) },
+      { label: 'Email', href: `mailto:${settings.email}` },
     ],
   },
   {
     heading: 'Cerita',
     items: [
-      { label: 'TikTok', href: 'https://www.tiktok.com/@secarik.kalatu' },
-      { label: 'Instagram', href: 'https://www.instagram.com/secarik.kalatu/' },
+      { label: 'TikTok', href: settings.tiktok },
+      { label: 'Instagram', href: settings.instagram },
     ],
   },
   {
@@ -47,7 +50,7 @@ const groups = [
       { label: 'Slow-made & upcycled' },
     ],
   },
-]
+])
 </script>
 
 <footer class="footer" aria-label="Site footer">
@@ -97,7 +100,7 @@ const groups = [
               <li>
                 <a
                   class="socials__a"
-                  href="https://www.instagram.com/secarik.kalatu/"
+                  href={settings.instagram}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Instagram"
@@ -112,7 +115,7 @@ const groups = [
               <li>
                 <a
                   class="socials__a"
-                  href="https://www.tiktok.com/@secarik.kalatu"
+                  href={settings.tiktok}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="TikTok"

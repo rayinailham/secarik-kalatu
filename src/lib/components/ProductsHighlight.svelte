@@ -2,7 +2,8 @@
 import ProductPhoto from './ProductPhoto.svelte'
 import { onMount } from 'svelte'
 import { gsap } from 'gsap'
-import { PRODUCTS } from '../data/products'
+/** @type {{ products: Awaited<ReturnType<typeof import('../server/public-data').loadProducts>> }} */
+const { products } = $props()
 import { motionQuery, useScrollMotion } from '../motion/useScrollMotion'
 
 /** @type {HTMLHeadingElement} */
@@ -14,7 +15,7 @@ let motion
 /** @type {number | undefined} */
 let destination
 let wrapPending = false
-let canScroll = $state(PRODUCTS.length > 1)
+let canScroll = $state(false)
 
 onMount(() => {
   const measure = () => canScroll = track.scrollWidth - track.clientWidth > 2
@@ -105,10 +106,10 @@ useScrollMotion((reveal) => {
   <div class="highlights__carousel">
     <button type="button" class="highlights__arrow" aria-label="Produk sebelumnya" aria-controls="highlights-track" disabled={!canScroll} onclick={(event) => move(-1, event)}>‹</button>
     <ul id="highlights-track" bind:this={track} class="highlights__track" aria-label="Pilihan produk">
-      {#each PRODUCTS as product (product.slug)}
+      {#each products as product (product.slug)}
         <li>
           <a class="highlights__card" data-product-card="carousel" href={`/p/${product.slug}`}>
-            <ProductPhoto src={product.photos[0]} alt="" />
+            <ProductPhoto src={product.thumbnails[0]} alt="" />
             <span class="highlights__caption">{product.name} {product.type}</span>
           </a>
         </li>

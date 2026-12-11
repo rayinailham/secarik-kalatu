@@ -41,5 +41,7 @@ Read this first every session / after compact. Update checklist + Status only, n
 ## Handoff
 - When S4 works on the Preview URL: send the admin URL + username + password to the owner's own WhatsApp chat "Rayina Ilham" via zen-bridge (owner request 2026-12-12). Credentials go browser-side straight from `~/.config/secarik-kalatu/admin-credentials.txt`, never printed in the agent transcript. Do not read any messages in that chat.
 
+- Preview alias: https://secarik-kalatu-git-svelte-chhrones-projects.vercel.app (Vercel Authentication on). Functions default to iad1 → set adapter-vercel `regions: ['sin1']` (Supabase is Asia-Pacific) after S4.
+
 ## Open
 - `SUPABASE_SECRET_KEY` must be pasted by the owner into `.env.local` (and Vercel env) before S3/S4 can write.

@@ -1,6 +1,7 @@
 # robots.txt — Secarik Kalatu
 User-agent: *
 Allow: /
+Disallow: /admin
 Disallow: /Past Catalog/
 Disallow: /04-19 - Porta Rona Series/
 Disallow: /04-25 - Pusta Update/

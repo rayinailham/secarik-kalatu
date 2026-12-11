@@ -1,7 +1,7 @@
 <script>
 import { onMount, tick } from 'svelte'
 import { gsap } from 'gsap'
-import { HERO_SRC, HERO_SRCSET } from '../data/hero'
+import { HERO_SRC, HERO_SRCSET } from '../hero'
 
 // Intro — spinning ring of cards (technique: gionatannese.com intro: orbit ring,
 // fast-spin ramp, staggered collapse to centre) handing off to a single image that

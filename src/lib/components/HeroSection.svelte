@@ -2,10 +2,12 @@
 import { onMount } from 'svelte'
 import { gsap } from 'gsap'
 import SocialLinks from './SocialLinks.svelte'
-import { HERO_SRC, HERO_SRCSET } from '../data/hero'
+import { HERO_SRC, HERO_SRCSET } from '../hero'
 
 // Hero (Canva page 1, section 1): full-bleed fabric photo, Kalatu logo + tagline on top,
 // promise + pillars + socials at the bottom. Copy rises when the intro image bleeds full-screen.
+/** @type {{ settings: import('../contact').Settings }} */
+const { settings } = $props()
 
 /** @type {HTMLElement} */
 let root
@@ -100,7 +102,7 @@ onMount(() => {
   <div class="hero__bottom">
     <p class="hero__lede" data-hero-part>upcycling leftover fabrics into your next little treasure</p>
     <p class="hero__pillars" data-hero-part>slow-made <span aria-hidden="true">|</span> upcycled <span aria-hidden="true">|</span> less-waste</p>
-    <div data-hero-part><SocialLinks /></div>
+    <div data-hero-part><SocialLinks {settings} /></div>
   </div>
 </section>
 
