@@ -286,6 +286,10 @@ onMount(() => {
   }
 }
 
+@media (pointer: coarse), (hover: none) {
+  .scrollbar { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .scrollbar,
   .scrollbar__track::before,

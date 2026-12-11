@@ -122,6 +122,13 @@ onMount(() => {
   background: var(--bg-soft);
 }
 
+@media (max-height: 500px) and (orientation: landscape) {
+  .hero {
+    height: 100svh;
+    min-height: 0;
+  }
+}
+
 .hero__media {
   position: absolute;
   inset: 0;

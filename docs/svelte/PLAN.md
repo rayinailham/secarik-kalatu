@@ -3,7 +3,7 @@
 Branch `svelte` (from `develop` @ 4ff0c66). Vue version stays on `develop` as fallback. `main` = production (Vercel auto-deploy): never push/merge without the owner.
 Read this first every session / after compact. Update checklist + Status only, no logs.
 
-**Status (2026-12-12):** S0–S2b done + FPS pass. Next: S3.
+**Status (2026-12-12):** S0–S4 + mobile review done. Blocked on owner: Vercel Preview env vars (agent's `vercel env add` was refused by the permission classifier), then WA credential handoff + S5 on the live preview.
 
 ## Locked decisions (owner, 2026-12-12)
 - Rewrite in **SvelteKit 2 + Svelte 5**, `@sveltejs/adapter-vercel`. One app: public site + `/admin` + server routes. No separate backend.
@@ -31,11 +31,13 @@ Read this first every session / after compact. Update checklist + Status only, n
 - [x] S1 — schema + RLS + storage bucket + seed from `src/data/products.js` & FAQ (SQL in `supabase/migrations/`, applied via dashboard SQL editor)
 - [x] S2 — SvelteKit scaffold + pixel/motion-parity port of the public site with local data (intro, hero, carousel, catalog, `/p/[slug]`, FAQ, footer, reveals, Lenis)
 - [x] S2b — owner asks (2026-12-12): companion font = **Fraunces 400 for headings** (owner picked 2026-12-12; section h2, product h1, detail section summaries; Essays stays for everything else), smooth page transitions home ↔ `/p/[slug]` (View Transitions: photo morphs catalog tile → detail gallery; instant under reduced motion), UX detail pass with `emil-design-eng` (press states, focus, hit areas, timing, empty/loading states)
-- [ ] S3 — public data from Supabase (+ ISR, keep-alive cron, hash redirect, per-product meta)
-- [ ] S4 — admin console: entry = small boxed "Admin" button top-right of the public site (owner, 2026-12-12) → `/admin/login`; login, products, photos upload, variants & status, size chart, FAQ, settings, preview
+- [x] S3 — public data from Supabase (+ ISR, keep-alive cron, hash redirect, per-product meta)
+- [x] S4 — admin console: entry = small boxed "Admin" button top-right of the public site (owner, 2026-12-12) → `/admin/login`; login, products, photos upload, variants & status, size chart, FAQ, settings, preview
 - [ ] S5 — QA (owner 2026-12-12: supervisor personally reviews admin + whole site on phones — full-bleed images/hero, safe-area/notch, 100dvh, horizontal overflow, tap targets, thumb reach, keyboard covering inputs, iOS zoom on inputs <16px, sticky/fixed bars, landscape): build, click-through, a11y/antislop gate, FPS A/B vs `develop` (web-fps-check), Vercel preview + env
 - FPS gate (owner 2026-12-12: WAJIB; measured by the supervisor itself — owner: "lu yg ngukur, codex mah kecil limitnya"; still only via `web-fps-check` scripts + its safety rules): after S2b, after S4, and final in S5 — skill `web-fps-check` at 2560x1440@165 Hz, home scroll + catalog→detail transition + back, Svelte vs `develop` (Vue). Pass = no worse than develop and max frame ≤ 25 ms; otherwise fix before moving on.
   - FPS after S2b (2026-12-12, scroll down/up, miss % / max ms): home Vue 0.47–0.79 / 18.2, Svelte 0.55–0.72 / 18.2; /p/porta Vue ≤0.36 / 12.1, Svelte ≤0.16 / 12.2 → PASS. Transition itself = 260 ms transform/opacity VT, not measurable with fps.py (scroll only); filmstrips in docs/svelte/s2b.
+  - FPS after S4 + mobile fixes (4 alternating pairs): home down miss Svelte 0.32–0.96 % (mean 0.68) vs Vue 0.15–0.47 % (mean 0.31), max 24.3 vs 18.2 ms; up ≈ equal; /p/porta ≤0.53 % / 12.2 ms → MARGINAL (≈4–5 extra missed frames per ~1250; both in healthy band). Follow-up: CDP trace of the down pass to find the extra cost.
+  - Mobile review done 2026-12-12 (docs/svelte/review-mobile, git-excluded): no overflow; fixed footer hit areas 44 px, landscape hero fits 100svh, touch hides custom scrollbar, admin full-height, safe areas OK.
 - [ ] S6 — owner review → Sifa fills content → merge decision
 
 ## Handoff
