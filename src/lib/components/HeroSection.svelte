@@ -101,13 +101,11 @@ onMount(() => {
   <div class="hero__bottom">
     <p class="hero__lede" data-hero-part>{store.lede}</p>
     <p class="hero__pillars" data-hero-part>{store.pillar1} <span aria-hidden="true">|</span> {store.pillar2} <span aria-hidden="true">|</span> {store.pillar3}</p>
-    <div data-hero-part class="hero__actions"><a href="#catalog">Lihat katalog</a><SocialLinks {settings} /></div>
+    <div data-hero-part><SocialLinks {settings} /></div>
   </div>
 </section>
 
 <style>
-.hero__actions { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
-.hero__actions > a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 8px; text-decoration: underline; text-underline-offset: 4px; }
 .hero {
   position: relative;
   width: 100%;

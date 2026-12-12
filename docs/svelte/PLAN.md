@@ -3,7 +3,7 @@
 Branch `svelte` (from `develop` @ 4ff0c66). Vue version stays on `develop` as fallback. `main` = production (Vercel auto-deploy): never push/merge without the owner.
 Read this first every session / after compact. Update checklist + Status only, no logs.
 
-**Status (2026-12-12):** S0–S5 done on branch `svelte`; preview live with env (owner set it). Admin credentials sent to owner's WA. S7 done (seller-center admin, store-front CMS, price, public UX). Next: S6 owner review.
+**Status (2026-12-12):** S0–S5 done on branch `svelte`; preview live with env (owner set it). Admin credentials sent to owner's WA. S7 done (seller-center admin, store-front CMS, price); public layout back to Sifa's Canva. Next: S6 owner review.
 
 ## Locked decisions (owner, 2026-12-12)
 - Rewrite in **SvelteKit 2 + Svelte 5**, `@sveltejs/adapter-vercel`. One app: public site + `/admin` + server routes. No separate backend.
@@ -40,6 +40,7 @@ Read this first every session / after compact. Update checklist + Status only, n
   - S5 final (2026-12-12): live preview `sin1` → `/`, `/p/porta` 200, `/admin` 303→login, unknown slug 404, `/api/keepalive` 401 without secret; real admin login OK; ISR verified (STALE → regen → HIT). antislop gate PASS (desktop+mobile, public+admin; docs/svelte/s5): 0 em dash (fixed admin toast), 0 contrast fails, focus ring on every tab stop, labels/names OK, login error state, variant dialog Enter/Esc/focus-return OK. FPS final 3 pairs, home down miss Svelte 1.35/0.88/0.95 % vs Vue 0.23/0.70/0.39 %, max 24.3 ms both; up ≈0; /p/porta 0 % / 6.2 ms → still MARGINAL. CDP comparison shows identical per-frame work (JS self time, style invalidations 2721 vs 2713, composited layers, image sizes, no network during scroll); cause not found in app code. Owner decides at S6.
   - Mobile review done 2026-12-12 (docs/svelte/review-mobile, git-excluded): no overflow; fixed footer hit areas 44 px, landscape hero fits 100svh, touch hides custom scrollbar, admin full-height, safe areas OK.
 - [x] S7 — owner feedback 2026-12-12: admin = seller-center pattern (Shopee/Tokopedia), desktop-first (Sifa on laptop), Laws of UX, system sans in admin; store-front CMS `/admin/tampilan` (hero texts/photo, headings, carousel, footer, SEO; defaults = current copy); optional `price_text` (0003, supervisor applies); public UX: hero "Lihat katalog", catalog 3-4 cols desktop, full-width detail gallery, sticky "Pesan via WhatsApp". Done already by supervisor: subtle outline Admin button, new login, scrollbar hidden at top, photo morph removed (owner: looks cheap), intro title removed. Delegated to Codex (task S7-admin-cms); 0003 applied to live (price_text, ≤40 chars), price round-trip via admin verified and restored. FPS after S7 (3 pairs): home down Svelte 0.40/0.72/0.39 % vs Vue 0.08/0.46/0.62 %, max 18.3 vs 18.2 ms → parity; /p/porta down ≤0.24 %, up 0–1.6 % (noisy) vs Vue 0.27 %, max ≤24.3 ms.
+- [x] S7b — owner 2026-12-12: public layout must follow Sifa's Canva → reverted S7 public UX (hero "Lihat katalog", 3-4 col catalog, swipe gallery, "Pesan via WhatsApp" button/sheet). Back to: 2-col catalog with centred odd last item, ‹ › gallery beside photo, order via variant → "I want this!". Kept: CMS copy, optional price (hidden unless filled), Fraunces headings (owner pick S2b).
 - [ ] S6 — owner review → Sifa fills content → merge decision
 
 ## Handoff
