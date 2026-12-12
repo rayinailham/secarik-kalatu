@@ -58,7 +58,7 @@ onDestroy(() => { if (element) admin.dirty(element, false) })
   {#if feedback?.message}
     <p class="field-error" id={feedbackId} role="alert">{feedback.message}</p>
   {:else if feedback?.saved}
-    <noscript><p role="status">Tersimpan — tampil di web dalam ±1 menit</p></noscript>
+    <noscript><p role="status">Tersimpan. Tampil di web dalam ±1 menit</p></noscript>
   {/if}
 </form>
 

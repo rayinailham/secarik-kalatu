@@ -66,6 +66,6 @@ function keepVisible(event) {
     {@render children()}
   </div>
   <div class="admin-toast" role="status" class:shown={toast}>
-    {#if toast}Tersimpan — tampil di web dalam ±1 menit{/if}
+    {#if toast}Tersimpan. Tampil di web dalam ±1 menit{/if}
   </div>
 </div>
