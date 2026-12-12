@@ -2,8 +2,8 @@
 import ProductPhoto from './ProductPhoto.svelte'
 import { onMount } from 'svelte'
 import { gsap } from 'gsap'
-/** @type {{ products: Awaited<ReturnType<typeof import('../server/public-data').loadProducts>> }} */
-const { products } = $props()
+/** @type {{ title: string, products: Awaited<ReturnType<typeof import('../server/public-data').loadProducts>> }} */
+const { products, title } = $props()
 import { motionQuery, useScrollMotion } from '../motion/useScrollMotion'
 
 /** @type {HTMLHeadingElement} */
@@ -101,8 +101,8 @@ useScrollMotion((reveal) => {
 })
 </script>
 
-<section class="highlights shell" aria-labelledby="products-heading">
-  <h2 id="products-heading" bind:this={heading}>Products</h2>
+<section class="highlights shell" id="highlights" aria-labelledby="products-heading">
+  <h2 id="products-heading" bind:this={heading}>{title}</h2>
   <div class="highlights__carousel">
     <button type="button" class="highlights__arrow" aria-label="Produk sebelumnya" aria-controls="highlights-track" disabled={!canScroll} onclick={(event) => move(-1, event)}>‹</button>
     <ul id="highlights-track" bind:this={track} class="highlights__track" aria-label="Pilihan produk">
@@ -111,6 +111,7 @@ useScrollMotion((reveal) => {
           <a class="highlights__card" data-product-card="carousel" href={`/p/${product.slug}`}>
             <ProductPhoto src={product.thumbnails[0]} alt="" />
             <span class="highlights__caption">{product.name} {product.type}</span>
+            {#if product.priceText}<span class="card-price">{product.priceText}</span>{/if}
           </a>
         </li>
       {/each}
@@ -120,6 +121,7 @@ useScrollMotion((reveal) => {
 </section>
 
 <style>
+.card-price { display: block; margin-top: 5px; font-size: 17px; }
 .highlights { padding-block: clamp(80px, 10vw, 144px) 40px; }
 h2 { margin: 0 0 clamp(32px, 5vw, 64px); text-align: center; }
 .highlights__carousel { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: clamp(4px, 2vw, 28px); }
@@ -129,7 +131,7 @@ h2 { margin: 0 0 clamp(32px, 5vw, 64px); text-align: center; }
 .highlights__card { display: block; container-type: inline-size; text-align: center; transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out); }
 a > :global(:is(img, .photo-pending)) { width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; background: var(--bg-soft); }
 /* one line, same size for every card: 7cqi fits the longest name ("Emmy Embroidered Mirror Charm", 13.86em) */
-.highlights__caption { display: block; margin-top: 20px; font-size: min(clamp(20px, 2.4vw, 28px), 7cqi); line-height: 1.3; white-space: nowrap; }
+.highlights__caption { display: block; margin-top: 20px; font-size: min(clamp(20px, 2.4vw, 28px), 7cqi); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .highlights__arrow { width: 44px; height: 44px; padding: 0; font-size: 48px; line-height: 1; transition: transform 120ms var(--ease-out); }
 .highlights__arrow:focus-visible { opacity: 1 !important; }
 .highlights__arrow:disabled { opacity: 0.4; }

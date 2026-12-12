@@ -1,5 +1,5 @@
 <script>
-import { beforeNavigate } from '$app/navigation'
+import { afterNavigate, beforeNavigate } from '$app/navigation'
 import { page } from '$app/state'
 import { onDestroy, setContext } from 'svelte'
 import { adminContext } from '$lib/components/admin/context'
@@ -8,6 +8,24 @@ import './admin.css'
 const { children } = $props()
 const unsaved = new Set()
 const login = $derived(page.route.id === '/admin/login')
+const route = $derived(page.route.id)
+const productRoute = $derived(route?.startsWith('/admin/products'))
+const title = $derived(route === '/admin/products/[id]' ? 'Ubah produk' :
+  route === '/admin/products/new' ? 'Tambah produk' :
+  route === '/admin/products' ? 'Daftar produk' :
+  route === '/admin/tampilan' ? 'Tampilan toko' :
+  route === '/admin/faq' ? 'FAQ' :
+  route === '/admin/settings' ? 'Pengaturan' : 'Beranda')
+/** @type {HTMLDialogElement | undefined} */
+let drawer = $state()
+/** @type {HTMLDetailsElement | undefined} */
+let account = $state()
+
+afterNavigate(() => {
+  drawer?.close()
+  if (account) account.open = false
+})
+
 let toast = $state(false)
 let timer = 0
 
@@ -44,30 +62,75 @@ function keepVisible(event) {
 }
 </script>
 
+<svelte:window onresize={() => { if (innerWidth >= 1024) drawer?.close() }} />
+
 <svelte:head>
-  <title>{login ? 'Masuk' : 'Admin'} | secarik.kalatu</title>
+  <title>{login ? 'Masuk' : title} | secarik.kalatu</title>
 </svelte:head>
 
-<div class="admin" onfocusin={keepVisible}>
+{#snippet nav()}
+  <nav class="admin-nav" aria-label="Menu admin">
+    <a href="/admin" aria-current={route === '/admin' ? 'page' : undefined}>Beranda</a>
+    <div class="admin-nav-group">
+      <span>Produk</span>
+      <a href="/admin/products" aria-current={route === '/admin/products' ? 'page' : undefined} class:active={route === '/admin/products/[id]'}>Daftar produk</a>
+      <a href="/admin/products/new" aria-current={route === '/admin/products/new' ? 'page' : undefined}>Tambah produk</a>
+    </div>
+    <a href="/admin/tampilan" aria-current={route === '/admin/tampilan' ? 'page' : undefined}>Tampilan toko</a>
+    <a href="/admin/faq" aria-current={route === '/admin/faq' ? 'page' : undefined}>FAQ</a>
+    <a href="/admin/settings" aria-current={route === '/admin/settings' ? 'page' : undefined}>Pengaturan</a>
+  </nav>
+{/snippet}
+
+<div class="admin" class:admin-console={!login} onfocusin={keepVisible}>
   {#if login}
     {@render children()}
   {:else}
-  <header class="admin-header">
-    <div class="admin-shell admin-header-inner">
-      <a class="admin-brand" href="/">secarik.kalatu</a>
-      {#if !login}
-        <form method="POST" action="/admin/logout"><button class="admin-text" type="submit">Keluar</button></form>
-        <nav aria-label="Menu admin">
-          <a href="/admin" aria-current={page.url.pathname === '/admin' ? 'page' : undefined} class:active={page.route.id !== '/admin/login' && (page.url.pathname === '/admin' || page.url.pathname.startsWith('/admin/products'))}>Produk</a>
-          <a href="/admin/faq" aria-current={page.url.pathname === '/admin/faq' ? 'page' : undefined}>FAQ</a>
-          <a href="/admin/settings" aria-current={page.url.pathname === '/admin/settings' ? 'page' : undefined}>Pengaturan</a>
-        </nav>
-      {/if}
+    <aside class="admin-sidebar">
+      <a class="admin-brand" href="/admin">secarik.kalatu</a>
+      {@render nav()}
+    </aside>
+    <header class="admin-header">
+      <div class="admin-topbar">
+        <button class="admin-button admin-menu" aria-label="Buka menu" aria-haspopup="dialog" onclick={() => drawer?.showModal()}>
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </button>
+        <div class="admin-location">
+          {#if route !== '/admin'}
+            <nav class="admin-breadcrumb" aria-label="Breadcrumb">
+              <a href="/admin">Beranda</a>{#if productRoute}<span aria-hidden="true">/</span><span>Produk</span>{/if}
+            </nav>
+          {/if}
+          <span class="admin-page-title">{title}</span>
+        </div>
+        <div class="admin-header-actions">
+          <a class="admin-text" href="/" target="_blank" rel="noopener">Lihat toko ↗</a>
+          <details class="admin-account" bind:this={account}>
+            <summary class="admin-button" onkeydown={(event) => {
+            if (event.key === 'Escape' && account) {
+              account.open = false
+              account.querySelector('summary')?.focus()
+            }
+          }}>Akun <span aria-hidden="true">⌄</span></summary>
+            <form method="POST" action="/admin/logout"><button class="admin-button" type="submit">Keluar</button></form>
+          </details>
+        </div>
+      </div>
+    </header>
+    <dialog class="admin-drawer" bind:this={drawer} aria-label="Menu admin" onclick={(event) => {
+      if (event.target === drawer) drawer?.close()
+    }}>
+      <div>
+        <div class="admin-drawer-head">
+          <a class="admin-brand" href="/admin">secarik.kalatu</a>
+          <button type="button" class="admin-button" aria-label="Tutup menu" onclick={() => drawer?.close()}>×</button>
+        </div>
+        {@render nav()}
+      </div>
+    </dialog>
+    <div class="admin-shell admin-content">
+      {@render children()}
     </div>
-  </header>
-  <div class="admin-shell admin-content">
-    {@render children()}
-  </div>
   {/if}
   <div class="admin-toast" role="status" class:shown={toast}>
     {#if toast}Tersimpan. Tampil di web dalam ±1 menit{/if}

@@ -1,8 +1,8 @@
 <script>
 import { whatsappLink } from '../contact'
 
-/** @type {{ settings: import('../contact').Settings }} */
-const { settings } = $props()
+/** @type {{ settings: import('../contact').Settings, store: Awaited<ReturnType<typeof import('../server/public-data').loadStorefront>> }} */
+const { settings, store } = $props()
 import { useScrollMotion } from '../motion/useScrollMotion'
 
 const year = new Date().getFullYear()
@@ -45,15 +45,15 @@ const groups = $derived([
   {
     heading: 'Studio',
     items: [
-      { label: 'Kalatu' },
-      { label: 'Kabupaten Jombang, Jawa Timur' },
-      { label: 'Slow-made & upcycled' },
+      { label: store.studioName },
+      { label: store.studioLocation },
+      { label: store.studioTagline },
     ],
   },
 ])
 </script>
 
-<footer class="footer" aria-label="Site footer">
+<footer class="footer" id="footer" aria-label="Site footer">
   <hr class="rule" />
 
   <div class="footer__layout">
@@ -62,9 +62,9 @@ const groups = $derived([
         <div class="footer__grid">
           <!-- Left: subscribe + socials -->
           <div class="footer__lead">
-            <p class="eyebrow">Ikuti perjalanan kami</p>
+            <p class="eyebrow">{store.footerEyebrow}</p>
             <p class="footer__lede">
-              Kirim email untuk ikut menerima kabar tentang rilisan terbatas dan catatan studio.
+              {store.newsletter}
             </p>
 
             <form class="subscribe" onsubmit={onSubscribe}>
@@ -141,7 +141,7 @@ const groups = $derived([
               <div class="footer__col">
                 <p class="eyebrow">{g.heading}</p>
                 <ul class="footer__list">
-                  {#each g.items as it (it.label)}
+                  {#each g.items as it }
                     <li>
                       {#if it.href}
                         <a
@@ -168,14 +168,14 @@ const groups = $derived([
     </div>
 
     <!-- Right: full-bleed editorial image -->
-    <div bind:this={feature} class="footer__feature" aria-hidden="true">
+    <div bind:this={feature} class="footer__feature">
       <img
-        src="/footer-feature.webp"
-        alt=""
+        src={store.footer.src}
+        alt={store.footerAlt}
         loading="lazy"
         decoding="async"
-        width="1200"
-        height="1500"
+        width={store.footer.width}
+        height={store.footer.height}
       />
     </div>
   </div>
@@ -294,7 +294,7 @@ const groups = $derived([
 /* ---------- nav columns ---------- */
 .footer__nav {
   display: grid;
-  grid-template-columns: repeat(3, max-content);
+  grid-template-columns: repeat(3, minmax(0, max-content));
   gap: clamp(20px, 3vw, 56px);
 }
 .footer__col {
@@ -314,7 +314,7 @@ const groups = $derived([
   font-size: 16px;
   letter-spacing: 0.03em;
   color: var(--ink);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .link {
   position: relative;
@@ -377,7 +377,7 @@ const groups = $derived([
     gap: clamp(36px, 5vh, 56px);
   }
   .footer__nav {
-    grid-template-columns: repeat(3, max-content);
+    grid-template-columns: repeat(3, minmax(0, max-content));
   }
 }
 

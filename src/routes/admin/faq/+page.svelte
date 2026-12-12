@@ -26,7 +26,7 @@ const { data, form } = $props()
           <input type="hidden" name="id" value={entry.id} />
           <div class="admin-stack">
             {@render fields(entry, field, feedback)}
-            <div><SaveButton {pending} /></div>
+            <div><button class="admin-button" type="submit" disabled={pending}>Simpan</button></div>
           </div>
         {/snippet}
       </AdminForm>

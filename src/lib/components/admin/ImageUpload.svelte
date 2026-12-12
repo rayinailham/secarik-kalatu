@@ -1,24 +1,36 @@
 <script>
+import { storefrontImages } from '$lib/data/storefront'
 import { invalidateAll } from '$app/navigation'
 import { useAdmin } from './context'
 
-/** @type {{ product: string, variant?: string, label: string }} */
-const { product, variant, label } = $props()
+/** @type {{ product?: string, variant?: string, kind?: keyof typeof storefrontImages, label: string }} */
+const { product, variant, kind, label } = $props()
 const admin = useAdmin()
 let busy = $state(false)
 let progress = $state('')
 let failure = $state('')
-let count = $state(0)
+let filename = $state('')
+let dragOver = $state(false)
+/** @type {HTMLInputElement} */
+let picker
 
-/** @param {ImageBitmap | HTMLImageElement} source @param {number} max */
-async function resize(source, max) {
-  const scale = Math.min(1, max / Math.max(source.width, source.height))
+/** @param {ImageBitmap | HTMLImageElement} source @param {number} max @param {boolean} [exact] @param {number} [cropHeight] */
+async function resize(source, max, exact = false, cropHeight = 0) {
+  const scale = exact ? max / source.width : Math.min(1, max / Math.max(source.width, source.height))
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(source.width * scale))
-  canvas.height = Math.max(1, Math.round(source.height * scale))
+  canvas.height = cropHeight || Math.max(1, Math.round(source.height * scale))
+  if (canvas.height > 8192) throw new Error('Foto terlalu tinggi untuk ukuran ini.')
   const context = canvas.getContext('2d')
   if (!context) throw new Error('Foto tidak bisa diproses.')
-  context.drawImage(source, 0, 0, canvas.width, canvas.height)
+  if (cropHeight) {
+    const cropScale = Math.max(canvas.width / source.width, canvas.height / source.height)
+    const width = source.width * cropScale
+    const height = source.height * cropScale
+    context.drawImage(source, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height)
+  } else {
+    context.drawImage(source, 0, 0, canvas.width, canvas.height)
+  }
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.82))
   if (!(blob instanceof Blob) || blob.type !== 'image/webp' || blob.size > 5 * 1024 * 1024) {
     throw new Error('Foto WebP melebihi 5 MB atau tidak didukung perangkat ini.')
@@ -55,8 +67,8 @@ async function requestUpload(payload) {
   return result
 }
 
-/** @param {string} url @param {Blob} blob */
-function send(url, blob) {
+/** @param {string} url @param {Blob} blob @param {number} index @param {number} total */
+function send(url, blob, index, total) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open('PUT', url)
@@ -64,7 +76,7 @@ function send(url, blob) {
     xhr.setRequestHeader('Content-Type', 'image/webp')
     xhr.setRequestHeader('Cache-Control', 'max-age=31536000')
     xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable) progress = `Mengunggah foto ${count} · ${Math.round(event.loaded / event.total * 100)}%`
+      if (event.lengthComputable) progress = `Mengunggah foto ${filename} · ${Math.round((index + event.loaded / event.total) / total * 100)}%`
     }
     xhr.onload = () => xhr.status >= 200 && xhr.status < 300 ? resolve(undefined) : reject(new Error('Foto gagal diunggah. Coba lagi.'))
     xhr.onerror = xhr.ontimeout = () => reject(new Error('Koneksi terputus saat mengunggah. Coba lagi.'))
@@ -75,18 +87,20 @@ function send(url, blob) {
 /** @param {File} file */
 async function upload(file) {
   const img = await decode(file)
-  let full, thumb
+  let images
   try {
-    full = await resize(img, 1600)
-    thumb = await resize(img, 480)
+    images = kind
+      ? await Promise.all(storefrontImages[kind].map((width) => resize(img, width, true, kind === 'og' ? 630 : 0)))
+      : [await resize(img, 1600), await resize(img, 480)]
   } finally {
     if ('close' in img) img.close()
   }
-  const { ticket, uploads } = await requestUpload({ step: 'prepare', product, variant, width: full.width, height: full.height })
+  const { ticket, uploads } = await requestUpload(kind
+    ? { step: 'prepare', kind, dimensions: images.map(({ width, height }) => ({ width, height })) }
+    : { step: 'prepare', product, variant, width: images[0].width, height: images[0].height })
   try {
-    await send(uploads[0], full.blob)
-    await send(uploads[1], thumb.blob)
-    progress = 'Menyimpan foto…'
+    for (const [index, image] of images.entries()) await send(uploads[index], image.blob, index, images.length)
+    progress = `Menyimpan ${filename}…`
     await requestUpload({ step: 'finish', ticket })
   } catch (cause) {
     const result = await requestUpload({ step: 'cancel', ticket }).catch(() => null)
@@ -94,19 +108,17 @@ async function upload(file) {
   }
 }
 
-/** @param {Event & { currentTarget: HTMLInputElement }} event */
-async function selected(event) {
-  const input = event.currentTarget
-  const files = Array.from(input.files ?? [])
+/** @param {File[]} files */
+async function selected(files) {
   if (!files.length || busy) return
   busy = true
   failure = ''
   let saved = 0
-  admin.dirty(input, true)
+  admin.dirty(picker, true)
   try {
     for (const [index, file] of files.entries()) {
-      count = index + 1
-      progress = `Menyiapkan foto ${count} dari ${files.length}…`
+      filename = file.name
+      progress = `Menyiapkan ${filename} (${index + 1}/${files.length})…`
       try {
         await upload(file)
         saved++
@@ -120,19 +132,33 @@ async function selected(event) {
       admin.saved()
     }
   } finally {
-    input.value = ''
+    picker.value = ''
     progress = ''
     busy = false
-    admin.dirty(input, false)
+    admin.dirty(picker, false)
   }
 }
 </script>
 
 <div class="admin-stack" aria-busy={busy}>
-  <label class="upload-picker">
-    <input class="visually-hidden" type="file" accept="image/*" multiple={!variant} disabled={busy} onchange={selected} />
+  <label class="upload-picker" class:drop-zone={!variant && !kind} class:drag-over={dragOver}
+    ondragover={(event) => {
+      if (!variant && !kind && !busy && event.dataTransfer?.types.includes('Files')) {
+        event.preventDefault()
+        dragOver = true
+      }
+    }} ondragleave={() => dragOver = false}
+    ondrop={(event) => {
+      if (!dragOver) return
+      event.preventDefault()
+      dragOver = false
+      selected(Array.from(event.dataTransfer?.files ?? []))
+    }}>
+    <input bind:this={picker} class="visually-hidden" type="file" accept="image/*" multiple={!variant && !kind} disabled={busy} onchange={(event) => selected(Array.from(event.currentTarget.files ?? []))} />
     <span class="admin-button">{label}</span>
-    <small>Pilih dari galeri atau kamera.</small>
+    {#if kind === 'og'}<small>Gunakan gambar 1200 × 630 px. Gambar dipotong dari tengah.</small>
+    {:else if kind === 'hero'}<small>Pilih foto selebar 2560 px agar tetap tajam di layar besar.</small>
+    {:else if !variant && !kind}<small><span class="desktop-hint">Seret foto ke sini atau </span>pilih dari perangkat.</small>{/if}
   </label>
   <div role="status">{progress}{#if busy} <span class="admin-spinner" aria-hidden="true"></span>{/if}</div>
   {#if failure}<p class="field-error upload-error" role="alert">{failure}</p>{/if}
@@ -144,4 +170,10 @@ async function selected(event) {
 .upload-picker:has(:disabled) { cursor: default; opacity: .6; }
 input:focus-visible + span { outline: 2px solid var(--admin-copper); outline-offset: 3px; }
 [role=status]:empty { display: none; }
+.desktop-hint { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .drop-zone { padding: 16px; border: 1px dashed var(--admin-field); border-radius: 8px; background: var(--admin-paper); }
+  .drop-zone.drag-over { outline: 2px solid var(--admin-copper); }
+  .desktop-hint { display: inline; }
+}
 </style>

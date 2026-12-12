@@ -1,8 +1,8 @@
 <script>
 import { faqBlocks, faqInline } from '$lib/faq'
 
-/** @type {{ entries: Awaited<ReturnType<typeof import('$lib/server/public-data').loadFaq>> }} */
-const { entries } = $props()
+/** @type {{ title: string, entries: Awaited<ReturnType<typeof import('$lib/server/public-data').loadFaq>> }} */
+const { entries, title } = $props()
 </script>
 
 {#snippet inline(text)}
@@ -17,8 +17,8 @@ const { entries } = $props()
   {/each}
 {/snippet}
 
-<section class="faq shell" aria-labelledby="faq-heading">
-  <h2 id="faq-heading" class="visually-hidden">FAQs</h2>
+<section class="faq shell" id="faq" aria-labelledby="faq-heading">
+  <h2 id="faq-heading" class="visually-hidden">{title}</h2>
   {#each entries as entry (entry.id)}
     <details>
       <summary><span aria-hidden="true">›</span> {entry.title}</summary>

@@ -7,16 +7,10 @@ import HeroSection from '$lib/components/HeroSection.svelte'
 import ProductsHighlight from '$lib/components/ProductsHighlight.svelte'
 import CatalogGrid from '$lib/components/CatalogGrid.svelte'
 import FaqAccordion from '$lib/components/FaqAccordion.svelte'
-import { HERO_SRC, HERO_SRCSET } from '$lib/hero'
-
-const title = 'secarik.kalatu | Book Accessories & Tas dari Kain Sisa, Slow-made di Jombang'
-const description = 'secarik.kalatu by Kalatu: upcycling leftover fabrics into your next little treasure. Book sleeves, book pouch, book band, dan tas dari kain sisa produksi. Slow-made, upcycled, less-waste. Pesan lewat WhatsApp.'
-const socialTitle = 'secarik.kalatu | for a little more life'
-const socialDescription = 'Upcycling leftover fabrics into your next little treasure. Slow-made di Jombang, Jawa Timur.'
-const socialImage = 'https://secarik-kalatu.vercel.app/og.jpg'
-const socialImageAlt = 'Tumpukan kain sisa produksi berwarna krem, hijau, dan abu-abu'
 /** @type {{ data: import('./$types').PageData }} */
 const { data } = $props()
+const store = $derived(data.storefront)
+const socialImage = $derived(new URL(store.og.src ?? '/og.jpg', 'https://secarik-kalatu.vercel.app/').href)
 let showIntro = $state(false)
 let showAdmin = $state(false)
 
@@ -41,34 +35,34 @@ onMount(() => {
 </script>
 
 <svelte:head>
-  <title>{title}</title>
-  <meta name="description" content={description} />
+  <title>{store.title}</title>
+  <meta name="description" content={store.description} />
   <link rel="canonical" href="https://secarik-kalatu.vercel.app/" />
-  <link rel="preload" as="image" href={HERO_SRC} imagesrcset={HERO_SRCSET} imagesizes="100vw" fetchpriority="high" />
+  <link rel="preload" as="image" href={store.hero.src} imagesrcset={store.hero.srcset} imagesizes="100vw" fetchpriority="high" />
 
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://secarik-kalatu.vercel.app/" />
-  <meta property="og:title" content={socialTitle} />
-  <meta property="og:description" content={socialDescription} />
+  <meta property="og:title" content={store.socialTitle} />
+  <meta property="og:description" content={store.socialDescription} />
   <meta property="og:image" content={socialImage} />
-  <meta property="og:image:type" content="image/jpeg" />
-  <meta property="og:image:width" content="1200" />
-  <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content={socialImageAlt} />
+  <meta property="og:image:type" content={store.og.src?.endsWith('.webp') ? 'image/webp' : 'image/jpeg'} />
+  <meta property="og:image:width" content={String(store.og.width)} />
+  <meta property="og:image:height" content={String(store.og.height)} />
+  <meta property="og:image:alt" content={store.socialAlt} />
 
-  <meta name="twitter:title" content={socialTitle} />
-  <meta name="twitter:description" content={socialDescription} />
+  <meta name="twitter:title" content={store.socialTitle} />
+  <meta name="twitter:description" content={store.socialDescription} />
   <meta name="twitter:image" content={socialImage} />
-  <meta name="twitter:image:alt" content={socialImageAlt} />
+  <meta name="twitter:image:alt" content={store.socialAlt} />
 </svelte:head>
 
 {#if showIntro}
-  <IntroSection />
+  <IntroSection hero={store.hero} />
 {/if}
-<HeroSection settings={data.settings} />
+<HeroSection settings={data.settings} {store} />
 {#if showAdmin}<AdminEntry tone="light" />{/if}
-{#if data.products.some((product) => product.highlight)}
-  <ProductsHighlight products={data.products.filter((product) => product.highlight)} />
+{#if store.showHighlights && data.products.some((product) => product.highlight)}
+  <ProductsHighlight title={store.productsHeading} products={data.products.filter((product) => product.highlight)} />
 {/if}
-<CatalogGrid products={data.products} />
-{#if data.faq.length}<FaqAccordion entries={data.faq} />{/if}
+<CatalogGrid products={data.products} title={store.catalogHeading} intro={store.catalogIntro} />
+{#if data.faq.length}<FaqAccordion entries={data.faq} title={store.faqHeading} />{/if}

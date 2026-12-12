@@ -11,6 +11,7 @@ import '../styles/global.css'
 const { children } = $props()
 const admin = $derived(page.route.id?.startsWith('/admin') || page.url.pathname.startsWith('/admin'))
 const settings = $derived(admin ? undefined : page.data.settings)
+const storefront = $derived(admin ? undefined : page.data.storefront)
 const organization = {
   "@context": "https://schema.org",
   "@type": "Organization",
@@ -34,7 +35,7 @@ const organization = {
 }
 const organizationMeta = $derived(settings
   ? '<script type="application/ld+json">' + JSON.stringify({
-    ...organization, email: settings.email, telephone: '+' + settings.whatsapp,
+    ...organization, image: new URL(storefront?.og.src ?? organization.image, organization.url).href, slogan: storefront?.tagline ?? organization.slogan, email: settings.email, telephone: '+' + settings.whatsapp,
     sameAs: [settings.tiktok, settings.instagram],
   }).replaceAll('<', '\\u003c') + '</' + 'script>'
   : '')
@@ -203,8 +204,8 @@ onMount(() => {
 <main class="page">
   {@render children()}
 </main>
-{#if settings}
-  <SiteFooter {settings} />
+{#if settings && storefront}
+  <SiteFooter {settings} store={storefront} />
 {/if}
 {#if !admin}<CustomScrollbar {lenis} />{/if}
 

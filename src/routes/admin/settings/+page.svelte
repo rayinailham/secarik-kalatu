@@ -48,6 +48,6 @@ const preview = $derived(orderMessage(template, 'Porta Book Pouch', 'Mata'))
   {/snippet}
 </AdminForm>
 <style>
-.preview { padding: 12px; background: var(--admin-paper); border-inline-start: 2px solid var(--admin-copper); }
+.preview { padding: 12px; background: var(--admin-paper); border-inline-start: 2px solid var(--admin-field); }
 .preview p { white-space: pre-wrap; margin-top: 6px; }
 </style>

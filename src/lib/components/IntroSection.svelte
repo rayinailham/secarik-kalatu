@@ -1,7 +1,8 @@
 <script>
 import { onMount, tick } from 'svelte'
 import { gsap } from 'gsap'
-import { HERO_SRC, HERO_SRCSET } from '../hero'
+/** @type {{ hero: Awaited<ReturnType<typeof import('../server/public-data').loadStorefront>>['hero'] }} */
+const { hero } = $props()
 
 // Intro — spinning ring of cards (technique: gionatannese.com intro: orbit ring,
 // fast-spin ramp, staggered collapse to centre) handing off to a single image that
@@ -216,7 +217,7 @@ onMount(() => {
       </div>
     {/each}
     <div class="intro__card intro__card--hero">
-      <img src={HERO_SRC} srcset={HERO_SRCSET} sizes="100vw" alt="" decoding="async" />
+      <img src={hero.src} srcset={hero.srcset} sizes="100vw" width={hero.width} height={hero.height} alt="" decoding="async" />
       <div class="intro__veil"></div>
     </div>
 

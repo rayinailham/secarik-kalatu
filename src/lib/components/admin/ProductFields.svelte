@@ -1,8 +1,8 @@
 <script>
 import { untrack } from 'svelte'
 
-/** @type {{ product?: { name: string, type: string, slug: string, desc_id: string, bullets: string[], sizes: string[] }, field?: string, feedback?: string, pending: boolean }} */
-const { product, field, feedback, pending } = $props()
+/** @type {{ product?: { name: string, type: string, slug: string, desc_id: string, bullets: string[], sizes: string[] }, showSizes?: boolean, field?: string, feedback?: string, pending: boolean }} */
+const { product, field, feedback, pending, showSizes = true } = $props()
 let nextId = 0
 let bullets = $state(untrack(() => (product?.bullets ?? []).map((value) => ({ id: nextId++, value }))))
 let slug = $state(untrack(() => product?.slug ?? ''))
@@ -17,7 +17,7 @@ function move(index, offset) {
 
 /** @param {MouseEvent} event */
 function edit(event) {
-  event.currentTarget instanceof HTMLElement && event.currentTarget.closest('form')?.dispatchEvent(new Event('input'))
+  event.currentTarget instanceof HTMLElement && event.currentTarget.closest('form')?.dispatchEvent(new Event('input', { bubbles: true }))
 }
 </script>
 
@@ -33,13 +33,14 @@ function edit(event) {
     <small>{product ? 'Mengubah slug membuat tautan produk lama berhenti berlaku.' : 'Alamat produk di web. Gunakan huruf kecil, angka, dan tanda hubung.'}</small>
     {#if product && slug !== product.slug}<small class="field-error">Tautan baru: /p/{slug}</small>{/if}
   </label>
-  <label>Deskripsi (Indonesia)
+  <label id="description" class="admin-section">Deskripsi (Indonesia)
     <textarea name="desc_id" rows="5" maxlength="4000" required value={product?.desc_id ?? ''} aria-invalid={field === 'desc_id'} aria-describedby={field === 'desc_id' ? feedback : undefined}></textarea>
   </label>
-  <label>Ukuran
+  {#if showSizes}<label>Ukuran
     <input name="sizes" value={product?.sizes.join(', ') ?? ''} maxlength="360" aria-invalid={field === 'sizes'} aria-describedby={field === 'sizes' ? feedback : undefined} />
     <small>Pisahkan dengan koma, misalnya S, M, L.</small>
   </label>
+  {/if}
   <div class="admin-stack" role="group" aria-label="Poin deskripsi bahasa Inggris">
     <h3>Poin deskripsi (Inggris)</h3>
     {#each bullets as bullet, index (bullet.id)}

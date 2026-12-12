@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit'
 import {
-  chartFields, FieldError, getProduct, mutation, nextSort, productEditor, productFields, removePhotos,
-  reorder, rowId, statusField, variantFields,
+  chartFields, field, FieldError, getProduct, mutation, nextSort, productEditor, productFields, removePhotos,
+  reorder, rowId, statusField, toggleProduct, variantFields,
 } from '$lib/server/admin-data'
 import { checked, database } from '$lib/server/db'
 import { publicRead } from '$lib/server/public-data'
@@ -14,19 +14,22 @@ export async function load({ params, cookies }) {
   return { ...data, created }
 }
 
-/** @template T @param {(data: FormData, db: ReturnType<typeof database>, id: string) => Promise<T>} write */
+/** @template T @param {(data: FormData, db: ReturnType<typeof database>, id: string, product: Awaited<ReturnType<typeof getProduct>>) => Promise<T>} write */
 function forProduct(write) {
   return mutation(async (data, db, { params }) => {
     const product = await getProduct(db, params.id ?? '')
-    return write(data, db, product.id)
+    return write(data, db, product.id, product)
   })
 }
 
 /** @type {import('./$types').Actions} */
 export const actions = {
-  save: forProduct(async (data, db, id) => {
-    checked(await db.from('products').update(productFields(data)).eq('id', id).select('id').single())
+  save: forProduct(async (data, db, id, product) => {
+    const fields = productFields(data)
+    const price = 'price_text' in product ? { price_text: field(data, 'price_text', 'Harga', 40, true) || null } : {}
+    checked(await db.from('products').update({ ...fields, ...price }).eq('id', id).select('id').single())
   }),
+  toggle: forProduct((data, db, id) => toggleProduct(db, data, id)),
   delete: mutation(async (data, db, { params, cookies }) => {
     if (data.get("confirmed") !== "true") throw new FieldError("confirmed", "Konfirmasi penghapusan dulu.")
     const id = params.id ?? ''
@@ -46,7 +49,7 @@ export const actions = {
     }
     checked(await db.from('products').delete().eq('id', id).select('id').single())
     cookies.set('kalatu_deleted', '1', { path: '/admin', maxAge: 60 })
-    redirect(303, '/admin')
+    redirect(303, '/admin/products')
   }),
   photoMove: forProduct((data, db, id) => reorder(db, 'product_photos', data, id)),
   photoDelete: forProduct(async (data, db, id) => {

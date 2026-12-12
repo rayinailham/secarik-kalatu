@@ -129,12 +129,17 @@ export async function nextSort(db, table, product) {
 export async function reorder(db, table, data, product) {
   const id = rowId(data)
   const direction = data.get('direction')
-  if (direction !== 'up' && direction !== 'down') throw new FieldError('direction', 'Arah urutan tidak valid.')
+  const destination = data.get('target')
+  if (direction !== 'up' && direction !== 'down' &&
+      !(table === 'product_photos' && (direction === 'first' || (typeof destination === 'string' && uuid.test(destination))))) {
+    throw new FieldError('direction', 'Arah urutan tidak valid.')
+  }
   const rows = checked(await ranks(db, table, product).order('sort').order('id'))
   const index = rows.findIndex((row) => row.id === id)
   if (index < 0) throw new FieldError('id', 'Data ini sudah tidak ada.')
-  const target = index + (direction === 'up' ? -1 : 1)
-  if (!rows[target]) return
+  const target = direction === 'first' ? 0 : direction === 'up' ? index - 1 :
+    direction === 'down' ? index + 1 : rows.findIndex((row) => row.id === destination)
+  if (target === index || !rows[target]) return
 
   /** @param {Ranked} row @param {number} sort */
   async function setSort(row, sort) {
@@ -210,4 +215,38 @@ export function mutation(write) {
       return fail(503, { message: 'Perubahan gagal disimpan. Coba lagi.', source })
     }
   }
+}
+
+/** @param {DB} db */
+export async function listProducts(db) {
+  const rows = checked(await db.from('products')
+    .select('*, product_photos(path, thumb_path), variants(status)')
+    .order('sort').order('id')
+    .order('sort', { referencedTable: 'product_photos' }).order('id', { referencedTable: 'product_photos' }))
+  return rows.map((row) => ({
+    id: row.id, slug: row.slug, name: row.name, type: row.type, published: row.published,
+    highlight: row.highlight, priceText: row.price_text, hasDescription: Boolean(row.desc_id?.trim()),
+    thumb: photoUrl(row.product_photos[0]?.thumb_path ?? row.product_photos[0]?.path),
+    available: row.variants.filter((/** @type {{ status: string }} */ variant) => variant.status === 'available').length,
+    booked: row.variants.filter((/** @type {{ status: string }} */ variant) => variant.status === 'booked').length,
+    sold: row.variants.filter((/** @type {{ status: string }} */ variant) => variant.status === 'sold').length,
+  }))
+}
+
+/** @param {DB} db @param {FormData} data @param {string} id */
+export async function toggleProduct(db, data, id) {
+  const key = data.get('field')
+  const value = data.get('value')
+  if ((key !== 'highlight' && key !== 'published') || (value !== 'true' && value !== 'false')) {
+    throw new FieldError('field', 'Pilihan tidak valid.')
+  }
+  checked(await db.from('products').update({ [key]: value === 'true' }).eq('id', id).select('id').single())
+}
+
+/** @param {DB} db */
+export async function hasPrice(db) {
+  const { error: failure } = await db.from('products').select('price_text').limit(0)
+  if (failure?.code === '42703' || failure?.code === 'PGRST204') return false
+  if (failure) throw failure
+  return true
 }

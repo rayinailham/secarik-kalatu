@@ -2,12 +2,11 @@
 import { onMount } from 'svelte'
 import { gsap } from 'gsap'
 import SocialLinks from './SocialLinks.svelte'
-import { HERO_SRC, HERO_SRCSET } from '../hero'
 
 // Hero (Canva page 1, section 1): full-bleed fabric photo, Kalatu logo + tagline on top,
 // promise + pillars + socials at the bottom. Copy rises when the intro image bleeds full-screen.
-/** @type {{ settings: import('../contact').Settings }} */
-const { settings } = $props()
+/** @type {{ settings: import('../contact').Settings, store: Awaited<ReturnType<typeof import('../server/public-data').loadStorefront>> }} */
+const { settings, store } = $props()
 
 /** @type {HTMLElement} */
 let root
@@ -68,15 +67,15 @@ onMount(() => {
 })
 </script>
 
-<section bind:this={root} class="hero" aria-labelledby="hero-title">
+<section bind:this={root} class="hero" id="hero" aria-labelledby="hero-title">
   <div class="hero__media">
     <img
-      src={HERO_SRC}
-      srcset={HERO_SRCSET}
+      src={store.hero.src}
+      srcset={store.hero.srcset}
       sizes="100vw"
-      width="1800"
-      height="2400"
-      alt="Tumpukan kain sisa produksi berwarna krem, hijau, dan abu-abu"
+      width={store.hero.width}
+      height={store.hero.height}
+      alt={store.heroAlt}
       loading="eager"
       fetchpriority="high"
       decoding="async"
@@ -95,18 +94,20 @@ onMount(() => {
         data-hero-part
       />
       <span class="visually-hidden">secarik.kalatu: </span>
-      <span class="hero__tagline" data-hero-part>for a little more life</span>
+      <span class="hero__tagline" data-hero-part>{store.tagline}</span>
     </h1>
   </div>
 
   <div class="hero__bottom">
-    <p class="hero__lede" data-hero-part>upcycling leftover fabrics into your next little treasure</p>
-    <p class="hero__pillars" data-hero-part>slow-made <span aria-hidden="true">|</span> upcycled <span aria-hidden="true">|</span> less-waste</p>
-    <div data-hero-part><SocialLinks {settings} /></div>
+    <p class="hero__lede" data-hero-part>{store.lede}</p>
+    <p class="hero__pillars" data-hero-part>{store.pillar1} <span aria-hidden="true">|</span> {store.pillar2} <span aria-hidden="true">|</span> {store.pillar3}</p>
+    <div data-hero-part class="hero__actions"><a href="#catalog">Lihat katalog</a><SocialLinks {settings} /></div>
   </div>
 </section>
 
 <style>
+.hero__actions { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.hero__actions > a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 8px; text-decoration: underline; text-underline-offset: 4px; }
 .hero {
   position: relative;
   width: 100%;

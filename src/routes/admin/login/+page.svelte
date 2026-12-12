@@ -6,7 +6,7 @@ const { form } = $props()
 let reveal = $state(false)
 </script>
 
-<main class="login">
+<div class="login">
   <!-- The same fabric as the public hero: the one motif that says "this is secarik.kalatu". -->
   <div class="login__fabric" aria-hidden="true">
     <span class="login__mark">secarik.kalatu</span>
@@ -41,7 +41,7 @@ let reveal = $state(false)
       <a class="login__back" href="/">‹ Kembali ke situs</a>
     </div>
   </section>
-</main>
+</div>
 
 <style>
 .login {
@@ -78,7 +78,7 @@ let reveal = $state(false)
   padding: clamp(28px, 6vw, 48px) max(22px, env(safe-area-inset-right)) max(36px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
 }
 .login__inner { width: 100%; max-width: 360px; margin-inline: auto; }
-.login h1 { font-size: clamp(38px, 6vw, 48px); }
+.login h1 { color: var(--admin-ink); margin: 0; font: 400 clamp(38px, 6vw, 48px)/1.14 'Fraunces', var(--serif); }
 .login__lead { margin-top: 8px !important; color: var(--admin-muted); font-size: 17px; }
 
 .login__fields { display: grid; gap: 18px; margin-top: 28px; }
@@ -109,7 +109,7 @@ let reveal = $state(false)
   min-width: 44px;
   padding-inline: 12px;
   border-radius: 4px;
-  font: 400 15px/1 'Fraunces', var(--serif);
+  font: 400 15px/1 var(--admin-font);
   color: var(--admin-copper);
   background: transparent;
 }
@@ -118,7 +118,7 @@ let reveal = $state(false)
   width: 100%;
   min-height: 48px;
   border-radius: 6px;
-  font: 400 17px/1 'Fraunces', var(--serif);
+  font: 550 16px/1 var(--admin-font);
 }
 .login__submit :global(.admin-button:not(:disabled):active) { transform: scale(0.98); }
 .login :global(.field-error) { margin-top: 14px; }

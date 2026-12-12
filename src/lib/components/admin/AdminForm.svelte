@@ -1,17 +1,21 @@
 <script>
 import { enhance } from '$app/forms'
-import { onDestroy, tick } from 'svelte'
+import { onDestroy, onMount, tick } from 'svelte'
 import { useAdmin } from './context'
 
 /** @typedef {import('./context').Feedback} Feedback */
-/** @type {{ action?: string, source: string, form?: Feedback | null, children: import('svelte').Snippet<[boolean, string | undefined, string | undefined]>, track?: boolean, confirm?: string, reset?: boolean, saved?: boolean, optimistic?: (data: FormData) => () => void }} */
-const { action, source, form, children, track = false, confirm, reset = false, saved = true, optimistic } = $props()
+/** @type {{ action?: string, id?: string, errorId?: string, onedit?: (element: HTMLFormElement) => void, source: string, form?: Feedback | null, children: import('svelte').Snippet<[boolean, string | undefined, string | undefined, boolean]>, track?: boolean, pending?: boolean, confirm?: string, reset?: boolean, saved?: boolean, optimistic?: (data: FormData) => () => void }} */
+let { action, id, errorId, onedit, source, form, children, track = false, pending = $bindable(false), confirm, reset = false, saved = true, optimistic } = $props()
 const admin = useAdmin()
-let pending = $state(false)
+let dirty = $state(false)
 /** @type {HTMLFormElement} */
 let element
 const feedback = $derived(form?.source === source ? form : null)
-const feedbackId = $props.id()
+const generatedId = $props.id()
+const feedbackId = $derived(errorId ?? generatedId)
+let initial = ''
+const snapshot = () => JSON.stringify([...new FormData(element)])
+onMount(() => { if (track) initial = snapshot() })
 
 onDestroy(() => { if (element) admin.dirty(element, false) })
 </script>
@@ -20,9 +24,17 @@ onDestroy(() => { if (element) admin.dirty(element, false) })
   bind:this={element}
   method="POST"
   {action}
+  {id}
   class="admin-form"
   aria-busy={pending}
-  oninput={() => { if (track) admin.dirty(element, true) }}
+  oninput={() => {
+    if (track) {
+      dirty = snapshot() !== initial
+      admin.dirty(element, dirty)
+    }
+    onedit?.(element)
+  }}
+
   use:enhance={({ cancel, formElement, formData }) => {
     if (pending || (confirm && !window.confirm(confirm))) {
       cancel()
@@ -32,8 +44,10 @@ onDestroy(() => { if (element) admin.dirty(element, false) })
     const finish = optimistic?.(formData)
     pending = true
     return async ({ result, update }) => {
+      const applied = result.type === 'success' || result.type === 'redirect'
       try {
-        if (result.type === 'success' || result.type === 'redirect') {
+        if (applied) {
+          dirty = false
           admin.dirty(formElement, false)
           if (saved && result.type === 'success') admin.saved()
         }
@@ -47,13 +61,17 @@ onDestroy(() => { if (element) admin.dirty(element, false) })
       } finally {
         finish?.()
         pending = false
+        if (track && applied && result.type === 'success') {
+          await tick()
+          initial = snapshot()
+        }
       }
     }
   }}
 >
   <input type="hidden" name="source" value={source} />
   <fieldset disabled={pending}>
-    {@render children(pending, feedback?.field, feedback?.message ? feedbackId : undefined)}
+    {@render children(pending, feedback?.field, feedback?.message ? feedbackId : undefined, dirty || Boolean(feedback?.message))}
   </fieldset>
   {#if feedback?.message}
     <p class="field-error" id={feedbackId} role="alert">{feedback.message}</p>

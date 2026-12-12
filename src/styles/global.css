@@ -105,10 +105,12 @@ button {
   border: 0;
   cursor: pointer;
 }
-:is(a, button, summary, input, h1[tabindex]):focus-visible {
+:is(a, button, summary, input):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
 }
+/* Headings focused by script after navigation (screen-reader landing) never draw a ring. */
+[tabindex="-1"]:focus { outline: none; }
 :is(a, button, summary) {
   -webkit-tap-highlight-color: transparent;
 }
