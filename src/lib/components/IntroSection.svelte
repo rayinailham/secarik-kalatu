@@ -220,9 +220,6 @@ onMount(() => {
       <div class="intro__veil"></div>
     </div>
 
-    <div class="intro__ui intro__meta mono">
-      <span>SECARIK.KALATU</span>
-    </div>
     <div class="intro__ui intro__count mono">
       <span bind:this={counter}>0%</span>
       <span class="intro__track"><span bind:this={bar} class="intro__bar"></span></span>
@@ -278,10 +275,6 @@ onMount(() => {
   text-transform: uppercase;
   mix-blend-mode: difference;
   color: #fff;
-}
-.intro__meta {
-  top: clamp(20px, 4vh, 40px);
-  left: var(--gutter);
 }
 .intro__count {
   left: var(--gutter);

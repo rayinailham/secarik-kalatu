@@ -12,6 +12,7 @@ let thumbRef
 let visible = $state(false)
 let active = $state(false) // hovered or dragging
 let dragging = $state(false)
+let atTop = $state(true) // hidden at the very top: nothing to show yet, and it must not hover-light over the hero
 
 let scrollY = 0
 let limit = 1
@@ -42,6 +43,7 @@ const apply = () => {
   const max = trackH - thumbH
   const t = limit > 0 ? scrollY / limit : 0
   const y = Math.max(0, Math.min(max, t * max))
+  atTop = scrollY < 2
   thumbRef.style.transform = `translate3d(0, ${y}px, 0)`
   thumbRef.style.height = `${thumbH}px`
 }
@@ -185,8 +187,8 @@ onMount(() => {
 
 <div
   class="scrollbar"
-  class:is-visible={visible || active || dragging}
-  class:is-active={active || dragging}
+  class:is-visible={dragging || (!atTop && (visible || active))}
+  class:is-active={dragging || (!atTop && active)}
   aria-hidden="true"
 >
   <div

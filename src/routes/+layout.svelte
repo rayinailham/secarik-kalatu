@@ -45,7 +45,6 @@ setContext('lenis', () => lenis)
 
 /** @type {ViewTransition | undefined} */
 let activeTransition
-let sequence = 0
 
 function syncCatalog() {
   if (page.url.pathname !== '/' || page.url.hash !== '#catalog') return
@@ -124,23 +123,8 @@ onNavigate((navigation) => {
     return
   }
 
-  const oldPhoto = opening
-    ? clickedCard?.querySelector('img')
-    : document.querySelector('.product__photo')?.querySelector('img')
-  const oldRect = oldPhoto?.getBoundingClientRect()
-  const name = `product-photo-${++sequence}`
-  const visible = oldRect && oldRect.width && oldRect.bottom > 0 && oldRect.top < innerHeight
-  if (visible && oldPhoto) oldPhoto.style.viewTransitionName = name
-  /** @type {HTMLImageElement | null | undefined} */
-  let newPhoto
-  /** @type {DOMRect | undefined} */
-  let newRect
-  const clearNames = () => {
-    for (const photo of [oldPhoto, newPhoto]) {
-      if (photo?.style.viewTransitionName === name) photo.style.removeProperty('view-transition-name')
-    }
-  }
-
+  // Plain crossfade only. The shared-photo morph was removed (owner 2026-12-12: the photo
+  // sliding into place read as cheap).
   return new Promise((resolve) => {
     let view
     try {
@@ -148,33 +132,14 @@ onNavigate((navigation) => {
         resolve()
         await complete
         await settle()
-        if (!visible) return
-        newPhoto = opening ? document.querySelector('.product__photo img') : returnCard?.querySelector('img')
-        newRect = newPhoto?.getBoundingClientRect()
-        if (newPhoto && newRect && newRect.width && newRect.bottom > 0 && newRect.top < innerHeight) {
-          newPhoto.style.viewTransitionName = name
-        }
       })
     } catch {
-      clearNames()
       resolve()
       complete.then(settle, () => {})
       return
     }
     activeTransition = view
-    view.ready.then(() => {
-      if (!oldRect || !newRect || newPhoto?.style.viewTransitionName !== name) return
-      // The snapshot stays at its final dimensions. Move and scale the layer on the compositor.
-      const end = `translate(${newRect.left}px, ${newRect.top}px)`
-      const start = `translate(${oldRect.left}px, ${oldRect.top}px) scale(${oldRect.width / newRect.width}, ${oldRect.height / newRect.height})`
-      document.documentElement.animate([{ transform: start }, { transform: end }], {
-        pseudoElement: `::view-transition-group(${name})`,
-        duration: 260,
-        easing: 'cubic-bezier(0.65, 0, 0.35, 1)',
-      })
-    }).catch(() => {})
     view.finished.catch(() => {}).then(() => {
-      clearNames()
       if (activeTransition === view) activeTransition = undefined
     })
   })

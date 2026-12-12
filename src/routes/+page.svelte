@@ -66,7 +66,7 @@ onMount(() => {
   <IntroSection />
 {/if}
 <HeroSection settings={data.settings} />
-{#if showAdmin}<AdminEntry />{/if}
+{#if showAdmin}<AdminEntry tone="light" />{/if}
 {#if data.products.some((product) => product.highlight)}
   <ProductsHighlight products={data.products.filter((product) => product.highlight)} />
 {/if}

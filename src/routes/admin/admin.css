@@ -9,6 +9,8 @@
   color: var(--admin-ink);
   min-height: 100dvh;
   font-size: 17px;
+  /* Essays 1743 sets very wide word gaps at UI sizes; the admin reads in Fraunces, inputs in system sans */
+  font-family: 'Fraunces', var(--serif);
   overflow-wrap: anywhere;
 }
 .admin-shell { width: min(100%, 820px); margin-inline: auto; padding-inline: max(18px, env(safe-area-inset-left)) max(18px, env(safe-area-inset-right)); }

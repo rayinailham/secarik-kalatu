@@ -49,6 +49,9 @@ function keepVisible(event) {
 </svelte:head>
 
 <div class="admin" onfocusin={keepVisible}>
+  {#if login}
+    {@render children()}
+  {:else}
   <header class="admin-header">
     <div class="admin-shell admin-header-inner">
       <a class="admin-brand" href="/">secarik.kalatu</a>
@@ -65,6 +68,7 @@ function keepVisible(event) {
   <div class="admin-shell admin-content">
     {@render children()}
   </div>
+  {/if}
   <div class="admin-toast" role="status" class:shown={toast}>
     {#if toast}Tersimpan. Tampil di web dalam ±1 menit{/if}
   </div>
