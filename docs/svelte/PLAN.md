@@ -3,7 +3,7 @@
 Branch `svelte` (from `develop` @ 4ff0c66). Vue version stays on `develop` as fallback. `main` = production (Vercel auto-deploy): never push/merge without the owner.
 Read this first every session / after compact. Update checklist + Status only, no logs.
 
-**Status (2026-12-12):** S0–S4 + mobile review done. Blocked on owner: Vercel Preview env vars (agent's `vercel env add` was refused by the permission classifier), then WA credential handoff + S5 on the live preview.
+**Status (2026-12-12):** S0–S4 + mobile review done. Vercel Preview env vars set by owner (branch `svelte`). Next: verify live preview, WA credential handoff, S5 on the live preview.
 
 ## Locked decisions (owner, 2026-12-12)
 - Rewrite in **SvelteKit 2 + Svelte 5**, `@sveltejs/adapter-vercel`. One app: public site + `/admin` + server routes. No separate backend.
