@@ -18,12 +18,9 @@ const title = $derived(route === '/admin/products/[id]' ? 'Ubah produk' :
   route === '/admin/settings' ? 'Pengaturan' : 'Beranda')
 /** @type {HTMLDialogElement | undefined} */
 let drawer = $state()
-/** @type {HTMLDetailsElement | undefined} */
-let account = $state()
 
 afterNavigate(() => {
   drawer?.close()
-  if (account) account.open = false
 })
 
 let toast = $state(false)
@@ -105,15 +102,7 @@ function keepVisible(event) {
         </div>
         <div class="admin-header-actions">
           <a class="admin-text" href="/" target="_blank" rel="noopener">Lihat toko ↗</a>
-          <details class="admin-account" bind:this={account}>
-            <summary class="admin-button" onkeydown={(event) => {
-            if (event.key === 'Escape' && account) {
-              account.open = false
-              account.querySelector('summary')?.focus()
-            }
-          }}>Akun <span aria-hidden="true">⌄</span></summary>
-            <form method="POST" action="/admin/logout"><button class="admin-button" type="submit">Keluar</button></form>
-          </details>
+          <form method="POST" action="/admin/logout"><button class="admin-button" type="submit">Keluar</button></form>
         </div>
       </div>
     </header>

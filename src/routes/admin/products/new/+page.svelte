@@ -1,28 +1,13 @@
 <script>
 import AdminForm from '$lib/components/admin/AdminForm.svelte'
-import EditorNav from '$lib/components/admin/EditorNav.svelte'
-import EditorSave from '$lib/components/admin/EditorSave.svelte'
-import ProductFields from '$lib/components/admin/ProductFields.svelte'
+import LiveCopy from '$lib/components/admin/LiveCopy.svelte'
+import SaveButton from '$lib/components/admin/SaveButton.svelte'
 import ProductPhoto from '$lib/components/ProductPhoto.svelte'
 
 /** @type {{ data: import('./$types').PageData, form: import('./$types').ActionData }} */
 const { data, form } = $props()
-let revision = $state(0)
-let name = $state('')
-let type = $state('')
-/** @type {typeof form} */
-let dismissed = $state(null)
-const sections = [
-  { id: 'information', label: 'Informasi produk' }, { id: 'photos', label: 'Foto' },
-  { id: 'variants', label: 'Varian' }, { id: 'size-chart', label: 'Ukuran & size chart' }, { id: 'price', label: 'Harga' },
-]
-
-/** @param {HTMLFormElement} element */
-function preview(element) {
-  const values = new FormData(element)
-  name = String(values.get('name') ?? '')
-  type = String(values.get('type') ?? '')
-}
+let pending = $state(false)
+const blank = $derived({ name: '', type: '', slug: '', desc_id: '', bullets: [], sizes: [], ...(data.priceSupported ? { price_text: '' } : {}) })
 </script>
 
 <svelte:window onkeydown={(event) => {
@@ -30,62 +15,45 @@ function preview(element) {
   const editor = document.getElementById('new-product')
   if (!(editor instanceof HTMLFormElement)) return
   event.preventDefault()
-  if (editor.querySelector('.admin-save button[type=submit]:enabled')) editor.requestSubmit()
+  editor.requestSubmit()
 }} />
 
-<div class="admin-heading"><h1>Tambah produk</h1></div>
-<EditorNav {sections} />
-<div class="new-layout">
-  {#key revision}
-    <AdminForm id="new-product" source="create" form={form === dismissed ? null : form} track onedit={preview}>
-      {#snippet children(pending, field, feedback, dirty)}
-        <div class="admin-stack">
-          <section id="information" class="admin-panel admin-section">
-            <h2>Informasi produk</h2>
-            <ProductFields {pending} {field} {feedback} showSizes={false} />
-          </section>
-          <section id="photos" class="admin-panel admin-section">
-            <h2>Foto</h2><p class="muted">Simpan draf untuk mengunggah foto.</p>
-          </section>
-          <section id="variants" class="admin-panel admin-section">
-            <h2>Varian</h2><p class="muted">Simpan draf untuk menambahkan varian.</p>
-          </section>
-          <section id="size-chart" class="admin-panel admin-section">
-            <h2>Ukuran & size chart</h2>
-            <label>Ukuran produk
-              <input name="sizes" maxlength="360" aria-invalid={field === 'sizes'} aria-describedby={field === 'sizes' ? feedback : undefined} />
-              <small>Pisahkan dengan koma, misalnya S, M, L.</small>
-            </label>
-            <p class="muted">Tabel ukuran bisa diisi setelah draf tersimpan.</p>
-          </section>
-          <section id="price" class="admin-panel admin-section">
-            <h2>Harga</h2>
-            {#if data.priceSupported}
-              <label>Harga di katalog
-                <input name="price_text" maxlength="40" placeholder="Rp85.000" aria-invalid={field === 'price_text'} aria-describedby={field === 'price_text' ? feedback : undefined} />
-                <small>Kosongkan jika harga belum tersedia.</small>
-              </label>
-            {:else}<p class="muted">Kolom harga belum tersedia.</p>{/if}
-          </section>
-          <EditorSave {pending} {dirty} message={form !== dismissed && form && 'message' in form ? form.message : undefined}
-            oncancel={() => { revision++; dismissed = form; name = ''; type = '' }} />
-        </div>
-      {/snippet}
-    </AdminForm>
-  {/key}
-  <aside class="admin-panel" aria-label="Status dan pratinjau">
-    <h2>Pratinjau katalog</h2>
-    <p class="muted">Produk baru disimpan sebagai draf.</p>
-    <div class="new-preview"><ProductPhoto alt="" width={160} height={214} /><p>{name} {type}</p></div>
-  </aside>
+<div class="live-bar">
+  <a class="admin-text" href="/admin/products">‹ Katalog</a>
+  <div class="admin-actions">
+    <a class="admin-button" href="/admin/products">Batal</a>
+    <button class="admin-button primary" type="submit" form="new-product" disabled={pending}>Simpan draf{#if pending}<span class="admin-spinner" aria-hidden="true"></span>{/if}</button>
+  </div>
 </div>
+<h1 class="new-title">Tambah produk</h1>
+<p class="live-hint muted">Tulis langsung di halaman ini, tampilannya sama seperti di web. Lalu tekan <strong>Simpan draf</strong>. Produk disimpan tersembunyi dulu, setelah itu foto, varian, dan size chart bisa ditambah di halaman yang sama.</p>
+
+<article class="live-page live-product">
+  <div class="live-overview">
+    <section aria-label="Foto produk">
+      <span class="live-photo"><ProductPhoto alt="" width={600} height={800} /></span>
+      <p class="live-note">Foto bisa diunggah setelah draf disimpan.</p>
+    </section>
+    <section id="information" class="live-copy" aria-label="Teks produk">
+      <AdminForm id="new-product" errorId="new-product-error" source="create" {form} bind:pending track>
+        {#snippet children(busy, field, feedback)}
+          <LiveCopy product={blank} pending={busy} {field} {feedback} />
+          <div class="new-save"><SaveButton pending={busy} label="Simpan draf" /></div>
+        {/snippet}
+      </AdminForm>
+    </section>
+  </div>
+  <section class="live-section" aria-labelledby="new-size">
+    <h2 id="new-size" class="live-summary"><span aria-hidden="true">›</span> Size Chart</h2>
+    <p class="live-note">Size chart bisa diisi setelah draf disimpan.</p>
+  </section>
+  <section class="live-section" aria-labelledby="new-variants">
+    <h2 id="new-variants" class="live-summary"><span aria-hidden="true">›</span> Available Pieces</h2>
+    <p class="live-note">Varian bisa ditambah setelah draf disimpan.</p>
+  </section>
+</article>
 
 <style>
-.new-layout { display: grid; gap: 16px; align-items: start; }
-.new-preview { display: grid; justify-items: center; text-align: center; gap: 8px; font: 400 17px/1.3 var(--serif); }
-.new-preview > :global(.photo-pending) { width: min(100%, 160px); }
-@media (min-width: 1024px) {
-  .new-layout { grid-template-columns: minmax(0, 1fr) minmax(208px, 25%); }
-  aside { position: sticky; top: calc(var(--admin-header-height) + 64px); }
-}
+.new-title { margin: 6px 0 4px; }
+.new-save { margin-top: 24px; font: 15px var(--admin-font); }
 </style>

@@ -1,13 +1,13 @@
 import { storefrontDefaults, storefrontSections } from '$lib/data/storefront'
 import { field, listProducts, mutation, rowId, toggleProduct } from '$lib/server/admin-data'
 import { checked, database } from '$lib/server/db'
-import { loadStorefront, publicRead } from '$lib/server/public-data'
+import { loadFaq, loadSettings, loadStorefront, publicRead } from '$lib/server/public-data'
 
 /** @type {import('./$types').PageServerLoad} */
 export const load = () => publicRead(async () => {
   const db = database(true)
-  const [storefront, products] = await Promise.all([loadStorefront(db), listProducts(db)])
-  return { storefront, products }
+  const [storefront, products, settings, faq] = await Promise.all([loadStorefront(db), listProducts(db), loadSettings(db), loadFaq()])
+  return { storefront, products, settings, faq }
 })
 
 /** @type {import('./$types').Actions} */

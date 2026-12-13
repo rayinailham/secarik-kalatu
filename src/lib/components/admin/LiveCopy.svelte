@@ -2,6 +2,7 @@
 // Product text edited in place: same type and layout as the public product page, fields look like the text itself.
 import { tick, untrack } from 'svelte'
 import { grow } from './grow'
+import { slugify } from '$lib/slug'
 
 /** @type {{ product: { name: string, type: string, slug: string, desc_id: string, bullets: string[], sizes: string[], price_text?: string | null }, field?: string, feedback?: string, pending: boolean }} */
 const { product, field, feedback, pending } = $props()
@@ -10,13 +11,17 @@ let name = $state(untrack(() => product.name))
 let type = $state(untrack(() => product.type))
 let price = $state(untrack(() => product.price_text ?? ''))
 let slug = $state(untrack(() => product.slug))
+// A new product (no slug yet) gets its address from name + type until the slug is typed by hand.
+const isNew = untrack(() => !product.slug)
+let slugTyped = !isNew
+$effect(() => { if (!slugTyped) slug = slugify(`${name} ${type}`) })
 let bullets = $state(untrack(() => product.bullets.map((value) => ({ id: nextId++, value }))))
 /** @type {HTMLUListElement | undefined} */
 let list = $state()
 /** @type {HTMLDetailsElement | undefined} */
 let more = $state()
 // Open "Detail lain" when the server rejects one of its fields; never close it on re-render.
-$effect(() => { if (more && (field === 'slug' || field === 'desc_id' || field === 'sizes')) more.open = true })
+$effect(() => { if (more && (isNew || field === 'slug' || field === 'desc_id' || field === 'sizes')) more.open = true })
 const invalid = (/** @type {string} */ key) => ({ 'aria-invalid': field === key, 'aria-describedby': field === key ? feedback : undefined })
 
 /** @param {Element | null | undefined} element */
@@ -88,9 +93,13 @@ async function removeBullet(index) {
   <summary>Detail lain <span class="muted">alamat, deskripsi, ukuran</span></summary>
   <div class="admin-stack">
     <label>Slug
-      <input name="slug" bind:value={slug} required maxlength="80" pattern="[a-z0-9\-]+" autocomplete="off" autocapitalize="off" spellcheck="false" {...invalid('slug')} />
-      <small>Alamat produk di web. Mengubahnya membuat tautan lama berhenti berlaku.</small>
-      {#if slug !== product.slug}<small class="field-error">Tautan baru: /p/{slug}</small>{/if}
+      <input name="slug" bind:value={slug} oninput={() => slugTyped = true} required maxlength="80" pattern="[a-z0-9\-]+" autocomplete="off" autocapitalize="off" spellcheck="false" {...invalid('slug')} />
+      {#if isNew}
+        <small>Alamat produk di web: /p/{slug || '…'}. Terisi otomatis dari nama dan jenis.</small>
+      {:else}
+        <small>Alamat produk di web. Mengubahnya membuat tautan lama berhenti berlaku.</small>
+        {#if slug !== product.slug}<small class="field-error">Tautan baru: /p/{slug}</small>{/if}
+      {/if}
     </label>
     <label>Deskripsi (Indonesia)
       <textarea name="desc_id" rows="4" maxlength="4000" required defaultValue={product.desc_id} {...invalid('desc_id')}></textarea>

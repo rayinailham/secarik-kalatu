@@ -158,7 +158,7 @@ async function selected(files) {
     <span class="admin-button">{label}</span>
     {#if kind === 'og'}<small>Gunakan gambar 1200 × 630 px. Gambar dipotong dari tengah.</small>
     {:else if kind === 'hero'}<small>Pilih foto selebar 2560 px agar tetap tajam di layar besar.</small>
-    {:else if !variant && !kind}<small><span class="desktop-hint">Seret foto ke sini atau </span>pilih dari perangkat.</small>{/if}
+    {:else if !variant && !kind}<small><span class="desktop-hint">Seret foto ke sini atau</span> pilih dari perangkat.</small>{/if}
   </label>
   <div role="status">{progress}{#if busy} <span class="admin-spinner" aria-hidden="true"></span>{/if}</div>
   {#if failure}<p class="field-error upload-error" role="alert">{failure}</p>{/if}

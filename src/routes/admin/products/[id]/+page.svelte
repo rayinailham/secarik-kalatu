@@ -265,11 +265,8 @@ onMount(() => {
 </article>
 
 <style>
-.live-product { padding: clamp(20px, 4vw, 56px); }
-.live-overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 4vw, 64px); align-items: start; }
 .live-gallery { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; }
 .live-photo { grid-column: 2; grid-row: 1; }
-.live-photo > :global(:is(img, .photo-pending)) { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: var(--bg-soft); }
 .live-arrow { grid-row: 1; width: 44px; height: 44px; padding: 0; font-size: 48px; line-height: 1; }
 .live-arrow:first-child { grid-column: 1; }
 .live-arrow:last-child { grid-column: 3; }
@@ -280,8 +277,6 @@ onMount(() => {
 .live-thumbs button[aria-pressed=true] { opacity: 1; outline: 2px solid var(--admin-ink); }
 .live-thumbs img { width: 100%; height: 100%; object-fit: cover; }
 .live-thumbs li.drop-target button { outline: 2px dashed var(--admin-copper); }
-.live-copy { font-size: clamp(19px, 2.1vw, 25px); }
-.live-section { margin-top: clamp(44px, 6vw, 80px); }
 .live-chart { margin-top: 20px; display: grid; }
 .live-chart-head, .live-chart-row { display: grid; grid-template-columns: minmax(0, 1fr) 170px; align-items: center; }
 .live-chart-head > span:first-child, .live-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 88px; align-items: stretch; }
@@ -313,7 +308,6 @@ onMount(() => {
   .live-thumbs button:hover { opacity: 1; }
 }
 @media (max-width: 760px) {
-  .live-overview { grid-template-columns: 1fr; }
   .live-gallery { max-width: 480px; width: 100%; margin-inline: auto; }
   .live-variants { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 14px; }
   .live-chart-head { display: none; }

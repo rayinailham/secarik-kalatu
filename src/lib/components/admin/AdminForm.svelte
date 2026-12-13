@@ -14,7 +14,8 @@ const feedback = $derived(form?.source === source ? form : null)
 const generatedId = $props.id()
 const feedbackId = $derived(errorId ?? generatedId)
 let initial = ''
-const snapshot = () => JSON.stringify([...new FormData(element)])
+// The form can unmount before a save finishes (a new FAQ closes once it is listed).
+const snapshot = () => element ? JSON.stringify([...new FormData(element)]) : initial
 onMount(() => { if (track) initial = snapshot() })
 
 onDestroy(() => { if (element) admin.dirty(element, false) })
