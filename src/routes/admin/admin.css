@@ -130,3 +130,50 @@ html:has(.admin-drawer[open]) { overflow: hidden; }
   .admin-button, .admin-toast { transition: none; }
   .admin-spinner { animation: none; }
 }
+
+/* ---------- live editing: admin pages drawn like the public site ---------- */
+.live-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; margin-bottom: 6px; }
+.live-bar-status, .live-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.live-switch { gap: 2px; font-weight: 550; }
+.live-hint { margin-bottom: 16px; max-width: 80ch; }
+.live-hint .admin-text { min-height: 0; display: inline; padding: 0; }
+.live-page {
+  background: #fff; color: var(--ink); font: 400 18px/1.55 var(--serif); letter-spacing: 0;
+  border: 1px solid var(--admin-line); border-radius: 8px; overflow-wrap: normal;
+}
+.admin-console .live-page :is(h1, h2, .live-title) { color: inherit; font-family: 'Fraunces', var(--serif); font-weight: 400; letter-spacing: -0.022em; line-height: 1.1; text-wrap: balance; }
+.admin-console .live-page :is(h1, .live-title) { font-size: clamp(31px, 3.9vw, 48px); margin: 0 0 24px; }
+.admin-console .live-page h2.live-summary { display: flex; gap: 12px; align-items: center; min-height: 44px; font-size: clamp(24px, 2.6vw, 30px); letter-spacing: -0.012em; }
+.live-summary > span { display: inline-block; rotate: 90deg; }
+.admin-console .live-page :is(input:not([type=hidden], [type=file], [type=checkbox]), textarea) {
+  font: inherit; color: inherit; letter-spacing: inherit; text-align: inherit; background: transparent;
+  border: 1px dashed #e4d9d3; border-radius: 4px; padding: 0 4px; margin: 0; min-height: 0; width: 100%; resize: none;
+}
+.admin-console .live-page :is(input:not([type=hidden], [type=file], [type=checkbox]), textarea)::placeholder { color: #b9a9a3; opacity: 1; }
+.admin-console .live-page :is(input:not([type=hidden], [type=file], [type=checkbox]), textarea):focus { border: 1px solid var(--admin-copper); background: #fffdfb; outline: none; }
+.admin-console .live-page :is(input:not([type=hidden], [type=file], [type=checkbox]), textarea)[aria-invalid=true] { border: 1px solid var(--admin-error); }
+.admin-console .live-page :is(.live-new, .live-more) :is(input, textarea) {
+  min-height: 44px; padding: 9px 10px; border: 1px solid var(--admin-field); border-radius: 6px; background: #fff;
+  color: var(--admin-ink); font: 400 16px/1.4 var(--admin-font); text-align: start;
+}
+.admin-console .live-page select { font: 14px/1.4 var(--admin-font); }
+.live-grow { display: inline-grid; vertical-align: top; max-width: calc(100% + 10px); margin-inline: -5px; }
+.live-grow.block { display: grid; width: calc(100% + 10px); }
+.live-grow::after { content: attr(data-value) ' '; visibility: hidden; white-space: pre; grid-area: 1 / 1; padding: 0 4px; border: 1px solid transparent; overflow: hidden; }
+.live-grow.block::after { white-space: pre-wrap; overflow-wrap: anywhere; }
+.live-grow > :is(input, textarea) { grid-area: 1 / 1; min-width: 2ch; overflow: hidden; }
+.live-price { margin: -14px 0 16px; }
+.live-bullets { margin: 0; padding-left: 1.15em; }
+.live-bullets li + li { margin-top: 12px; }
+.live-row-tools { display: none; gap: 4px; margin-top: 6px; font: 14px var(--admin-font); }
+.live-bullets li:focus-within .live-row-tools { display: flex; }
+.live-row-tools .admin-button { min-height: 36px; min-width: 36px; padding: 0 8px; }
+.live-add { margin-top: 16px; font-size: 14px; font-family: var(--admin-font); }
+.live-note { margin: 8px 0 0; color: var(--admin-muted); font: 14px/1.5 var(--admin-font); }
+.live-more { margin-top: 28px; padding: 12px 14px; border: 1px solid var(--admin-line); border-radius: 8px; background: var(--admin-paper); color: var(--admin-ink); font: 14px/1.5 var(--admin-font); }
+.live-more > summary { min-height: 32px; display: flex; gap: 8px; align-items: center; cursor: pointer; font-weight: 600; }
+.live-more > summary .muted { font-weight: 400; }
+.live-more[open] > summary { margin-bottom: 12px; }
+@media (hover: hover) and (pointer: fine) {
+  .admin-console .live-page :is(input:not([type=hidden], [type=file], [type=checkbox]), textarea):not(:focus):hover { border-color: var(--admin-field); }
+}

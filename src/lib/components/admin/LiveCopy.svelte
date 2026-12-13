@@ -1,0 +1,100 @@
+<script>
+// Product text edited in place: same type and layout as the public product page, fields look like the text itself.
+import { tick, untrack } from 'svelte'
+import { grow } from './grow'
+
+/** @type {{ product: { name: string, type: string, slug: string, desc_id: string, bullets: string[], sizes: string[], price_text?: string | null }, field?: string, feedback?: string, pending: boolean }} */
+const { product, field, feedback, pending } = $props()
+let nextId = 0
+let name = $state(untrack(() => product.name))
+let type = $state(untrack(() => product.type))
+let price = $state(untrack(() => product.price_text ?? ''))
+let slug = $state(untrack(() => product.slug))
+let bullets = $state(untrack(() => product.bullets.map((value) => ({ id: nextId++, value }))))
+/** @type {HTMLUListElement | undefined} */
+let list = $state()
+const invalid = (/** @type {string} */ key) => ({ 'aria-invalid': field === key, 'aria-describedby': field === key ? feedback : undefined })
+
+/** @param {Element | null | undefined} element */
+function changed(element) {
+  element?.closest('form')?.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+/** @param {number} index @param {number} offset */
+function move(index, offset) {
+  const next = bullets.slice()
+  next.splice(index + offset, 0, next.splice(index, 1)[0])
+  bullets = next
+  changed(list)
+}
+
+/** @param {number} at */
+async function addBullet(at) {
+  if (bullets.length >= 20) return
+  bullets.splice(at, 0, { id: nextId++, value: '' })
+  changed(list)
+  await tick()
+  list?.querySelectorAll('textarea')[at]?.focus()
+}
+
+/** @param {number} index */
+async function removeBullet(index) {
+  bullets.splice(index, 1)
+  changed(list)
+  await tick()
+  const rest = list?.querySelectorAll('textarea')
+  rest?.[Math.max(0, index - 1)]?.focus()
+}
+</script>
+
+<div class="live-title" role="group" aria-label="Judul produk">
+  <span class="live-grow"><input use:grow size="1" name="name" bind:value={name} required maxlength="100" placeholder="Nama" aria-label="Nama produk" {...invalid('name')} /></span>
+  <span class="live-grow"><input use:grow size="1" name="type" bind:value={type} required maxlength="100" placeholder="Jenis" aria-label="Jenis produk" {...invalid('type')} /></span>
+</div>
+{#if 'price_text' in product}
+  <p id="price" class="live-price admin-section">
+    <span class="live-grow"><input use:grow size="1" name="price_text" bind:value={price} maxlength="40" placeholder="+ harga (opsional)" aria-label="Harga, opsional" {...invalid('price_text')} /></span>
+  </p>
+{/if}
+{#if bullets.length}
+  <ul class="live-bullets" lang="en" bind:this={list}>
+    {#each bullets as bullet, index (bullet.id)}
+      <li>
+        <span class="live-grow block">
+          <textarea use:grow name="bullets" rows="1" cols="1" maxlength="300" bind:value={bullet.value} placeholder="Tulis poin…" aria-label={`Poin ${index + 1}`} {...invalid('bullets')}
+            onkeydown={(event) => {
+              if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); addBullet(index + 1) }
+              else if (event.key === 'Backspace' && !bullet.value && bullets.length > 1) { event.preventDefault(); removeBullet(index) }
+            }}></textarea>
+        </span>
+        <span class="live-row-tools" role="group" aria-label={`Atur poin ${index + 1}`}>
+          <button type="button" class="admin-button" onpointerdown={(event) => event.preventDefault()} aria-label={`Naikkan poin ${index + 1}`} disabled={pending || !index} onclick={() => move(index, -1)}><span class="admin-symbol" aria-hidden="true">↑</span></button>
+          <button type="button" class="admin-button" onpointerdown={(event) => event.preventDefault()} aria-label={`Turunkan poin ${index + 1}`} disabled={pending || index === bullets.length - 1} onclick={() => move(index, 1)}><span class="admin-symbol" aria-hidden="true">↓</span></button>
+          <button type="button" class="admin-button danger" onpointerdown={(event) => event.preventDefault()} aria-label={`Hapus poin ${index + 1}`} disabled={pending} onclick={() => removeBullet(index)}><span class="admin-symbol" aria-hidden="true">×</span></button>
+        </span>
+      </li>
+    {/each}
+  </ul>
+{:else}
+  <p class="live-note">Belum ada poin. Di web tampil deskripsi Indonesia dari “Detail lain”.</p>
+{/if}
+<button type="button" class="admin-button live-add" disabled={pending || bullets.length >= 20} onclick={() => addBullet(bullets.length)}>+ Tambah poin</button>
+
+<details id="description" class="live-more admin-section" open={field === 'slug' || field === 'desc_id' || field === 'sizes' || undefined}>
+  <summary>Detail lain <span class="muted">alamat, deskripsi, ukuran</span></summary>
+  <div class="admin-stack">
+    <label>Slug
+      <input name="slug" bind:value={slug} required maxlength="80" pattern="[a-z0-9\-]+" autocomplete="off" autocapitalize="off" spellcheck="false" {...invalid('slug')} />
+      <small>Alamat produk di web. Mengubahnya membuat tautan lama berhenti berlaku.</small>
+      {#if slug !== product.slug}<small class="field-error">Tautan baru: /p/{slug}</small>{/if}
+    </label>
+    <label>Deskripsi (Indonesia)
+      <textarea name="desc_id" rows="4" maxlength="4000" required value={product.desc_id} {...invalid('desc_id')}></textarea>
+      <small>Untuk Google dan pratinjau link. Tampil di halaman kalau belum ada poin.</small>
+    </label>
+    <label>Ukuran produk
+      <input name="sizes" value={product.sizes.join(', ')} maxlength="360" {...invalid('sizes')} />
+      <small>Pisahkan dengan koma, misalnya S, M, L.</small>
+    </label>
+  </div>
+</details>

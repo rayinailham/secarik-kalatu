@@ -1,73 +1,58 @@
 <script>
 import { onMount, tick } from 'svelte'
 import AdminForm from '$lib/components/admin/AdminForm.svelte'
-import ImageUpload from '$lib/components/admin/ImageUpload.svelte'
-import MoveButtons from '$lib/components/admin/MoveButtons.svelte'
-import EditorNav from '$lib/components/admin/EditorNav.svelte'
 import EditorSave from '$lib/components/admin/EditorSave.svelte'
+import ImageUpload from '$lib/components/admin/ImageUpload.svelte'
+import LiveCopy from '$lib/components/admin/LiveCopy.svelte'
+import MoveButtons from '$lib/components/admin/MoveButtons.svelte'
 import ProductSwitch from '$lib/components/admin/ProductSwitch.svelte'
-import ProductPhoto from '$lib/components/ProductPhoto.svelte'
-import ProductFields from '$lib/components/admin/ProductFields.svelte'
 import SaveButton from '$lib/components/admin/SaveButton.svelte'
-import VariantStatus from '$lib/components/admin/VariantStatus.svelte'
+import ProductPhoto from '$lib/components/ProductPhoto.svelte'
 import { useAdmin } from '$lib/components/admin/context'
+import { grow } from '$lib/components/admin/grow'
 
 /** @type {{ data: import('./$types').PageData, form: import('./$types').ActionData }} */
 const { data, form } = $props()
 const { product, photos, variants, chart } = $derived(data)
 const admin = useAdmin()
+const statuses = { available: 'Tersedia', booked: 'Dibooking', sold: 'Terjual' }
 let revision = $state(0)
-let savingProduct = $state(false)
 /** @type {typeof form} */
 let dismissed = $state(null)
 /** @type {import('$lib/components/admin/context').Feedback | null} */
 const productFeedback = $derived(form !== dismissed && form?.source === 'product' && 'message' in form ? form : null)
-/** @type {string | undefined} */
-let draftName = $state()
-/** @type {string | undefined} */
-let draftType = $state()
+let selectedPhoto = $state('')
+const photoIndex = $derived(Math.max(0, photos.findIndex((photo) => photo.id === selectedPhoto)))
+const photo = $derived(photos[photoIndex])
+let addingVariant = $state(false)
 let dragging = $state('')
 let dropTarget = $state('')
 let dropId = $state('')
 let dropBusy = $state(false)
+const chartComplete = $derived(chart.length > 0 && chart.every((row) => [row.size, row.product_size, row.book_fit].every((value) => value != null && String(value).trim() !== '')))
 
-const sections = [
-  { id: 'information', label: 'Informasi produk' }, { id: 'photos', label: 'Foto' },
-  { id: 'variants', label: 'Varian' }, { id: 'size-chart', label: 'Ukuran & size chart' },
-  { id: 'price', label: 'Harga' },
-]
-
-/** @param {HTMLFormElement} element */
-function preview(element) {
-  const fields = new FormData(element)
-  draftName = String(fields.get('name') ?? '')
-  draftType = String(fields.get('type') ?? '')
+/** @param {number} direction */
+function showPhoto(direction) {
+  selectedPhoto = photos[(photoIndex + direction + photos.length) % photos.length].id
 }
+
 function cancelEdit() {
-  draftName = draftType = undefined
   dismissed = form
   revision++
   tick().then(() => {
-    const input = document.querySelector('#information input')
+    const input = document.querySelector('#product-edit input')
     if (input instanceof HTMLElement) input.focus()
   })
-}
-
-/** @param {Event} event */
-function externalInput(event) {
-  if (event.target instanceof HTMLInputElement) event.target.form?.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
 /** @param {KeyboardEvent} event */
 function shortcut(event) {
   if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return
-  const main = document.getElementById('product-edit')
-  if (!(main instanceof HTMLFormElement)) return
-  event.preventDefault()
   const focused = document.activeElement
-  const selected = focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement ? focused.form : null
-  if (selected && selected !== main) selected.requestSubmit()
-  else if (main.querySelector('.admin-save button[type=submit]:enabled')) main.requestSubmit()
+  const target = focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement ? focused.form : document.getElementById('product-edit')
+  if (!(target instanceof HTMLFormElement)) return
+  event.preventDefault()
+  target.requestSubmit()
 }
 
 /** @param {DragEvent} event @param {string} id */
@@ -81,246 +66,261 @@ async function dropPhoto(event, id) {
   const dropForm = document.getElementById('photo-drop')
   if (dropForm instanceof HTMLFormElement) dropForm.requestSubmit()
 }
-onMount(() => { if (data.created) admin.saved() })
+
+onMount(() => {
+  if (data.created) admin.saved()
+  const details = document.getElementById('description')
+  if (location.hash === '#description' && details instanceof HTMLDetailsElement) details.open = true
+})
 </script>
 
-{#snippet remove(action, id, prompt, text)}
+{#snippet remove(action, id, prompt, text, symbol = false)}
   <AdminForm {action} source={`delete-${id}`} {form} confirm={prompt}>
     {#snippet children(pending)}
       <input type="hidden" name="id" value={id} />
-      <SaveButton {pending} label={text} danger />
+      {#if symbol}
+        <button class="admin-button danger" type="submit" disabled={pending} aria-label={text}>Hapus{#if pending}<span class="admin-spinner" aria-hidden="true"></span>{/if}</button>
+      {:else}
+        <SaveButton {pending} label={text} danger />
+      {/if}
     {/snippet}
   </AdminForm>
 {/snippet}
 
 <svelte:window onkeydown={shortcut} />
 
-<div class="admin-heading"><h1>{product.name}</h1></div>
-<EditorNav {sections} />
+<div class="live-bar">
+  <h1 class="visually-hidden">Ubah {product.name} {product.type}</h1>
+  <a class="admin-text" href="/admin/products">‹ Katalog</a>
+  <div class="live-bar-status">
+    <span class="live-switch">Tampil <ProductSwitch id={product.id} name={product.name} field="published" value={product.published} {form} /></span>
+    <span class="live-switch">Sorotan <ProductSwitch id={product.id} name={product.name} field="highlight" value={product.highlight} {form} /></span>
+    {#if product.published}<a class="admin-text" href={`/p/${product.slug}`} target="_blank" rel="noopener">Lihat di web ↗</a>{/if}
+    {@render remove('?/delete', product.id, `Hapus produk ${product.name} beserta semua foto, varian, dan ukuran?`, 'Hapus produk')}
+  </div>
+</div>
+<p class="live-hint muted">Halaman ini tampil seperti di web. Klik teks untuk mengubah, tombol di bawah foto dan varian untuk menambah, menggeser, atau menghapus.{#if !product.published} Produk ini sedang disembunyikan dari web.{/if}</p>
 
-<div class="editor-layout">
-<div class="admin-stack editor-main">
-<section id="information" class="admin-panel admin-section" aria-labelledby="information-heading">
-  <h2 id="information-heading">Informasi produk</h2>
-  {#key revision}
-    <AdminForm id="product-edit" errorId="product-edit-error" bind:pending={savingProduct} action="?/save" source="product" form={form === dismissed ? null : form} track onedit={preview}>
-      {#snippet children(pending, field, feedback, dirty)}
-        <ProductFields {product} {pending} {field} {feedback} showSizes={false} />
-        <EditorSave {pending} {dirty} oncancel={cancelEdit} message={productFeedback?.message} />
-      {/snippet}
-    </AdminForm>
-  {/key}
-</section>
-
-<section id="photos" class="admin-section admin-panel" aria-labelledby="photos-heading">
-  <div class="admin-panel-head"><h2 id="photos-heading">Foto</h2></div>
-  <ImageUpload product={product.id} label="Tambah foto produk" />
-  {#if !photos.length}<p class="muted">Belum ada foto produk.</p>{/if}
-  <ol class="admin-list photo-grid">
-    {#each photos as photo, index (photo.id)}
-      <li class="photo-item" class:drop-target={dragging && dropTarget === photo.id}
-        ondragover={(event) => { if (dragging && dragging !== photo.id) { event.preventDefault(); dropTarget = photo.id } }}
-        ondrop={(event) => dropPhoto(event, photo.id)}>
-        {#if photo.src}
-          <img src={photo.src} width="240" height="260" alt={`Foto produk ${index + 1}`}
-            draggable="true" ondragstart={(event) => {
-              dragging = photo.id
-              event.dataTransfer?.setData('text/plain', photo.id)
-            }} ondragend={() => { dragging = ''; if (!dropId) dropTarget = '' }} />
-        {/if}
-        <div class="photo-caption">
-          <strong>{index === 0 ? 'Foto utama' : `Foto ${index + 1}`}</strong>
-          {#if index}
-            <AdminForm action="?/photoMove" source={`primary-${photo.id}`} {form}>
-              {#snippet children(pending)}
-                <input type="hidden" name="id" value={photo.id} />
-                <button class="admin-text" type="submit" name="direction" value="first" disabled={pending}>Jadikan utama</button>
-              {/snippet}
-            </AdminForm>
+<article class="live-page live-product">
+  <div class="live-overview">
+    <section id="photos" class="admin-section" aria-label="Foto produk">
+      <div class="live-gallery">
+        {#if photos.length > 1}<button type="button" class="live-arrow" aria-label="Foto sebelumnya" onclick={() => showPhoto(-1)}>‹</button>{/if}
+        <span class="live-photo"><ProductPhoto src={photo?.full} alt={photo ? `Foto ${photoIndex + 1}` : ''} width={photo?.width ?? 600} height={photo?.height ?? 800} eager /></span>
+        {#if photos.length > 1}<button type="button" class="live-arrow" aria-label="Foto berikutnya" onclick={() => showPhoto(1)}>›</button>{/if}
+      </div>
+      <div class="live-tools">
+        {#if photo}
+          <span class="live-tag">{photoIndex === 0 ? 'Foto utama' : `Foto ${photoIndex + 1}`} · {photoIndex + 1}/{photos.length}</span>
+          <div class="admin-actions">
+            {#if photoIndex}
+              <AdminForm action="?/photoMove" source={`primary-${photo.id}`} {form}>
+                {#snippet children(pending)}
+                  <input type="hidden" name="id" value={photo.id} />
+                  <button class="admin-button" type="submit" name="direction" value="first" disabled={pending}>Jadikan utama</button>
+                {/snippet}
+              </AdminForm>
+            {/if}
+            <MoveButtons action="?/photoMove" id={photo.id} title={`foto ${photoIndex + 1}`} index={photoIndex} count={photos.length} {form} sideways />
+            {@render remove('?/photoDelete', photo.id, `Hapus foto ${photoIndex + 1}?`, `Hapus foto ${photoIndex + 1}`, true)}
+          </div>
+          {#if photos.length > 1}
+            <ol class="live-thumbs" aria-label="Pilih foto, seret untuk mengurutkan">
+              {#each photos as item, index (item.id)}
+                <li class:drop-target={dragging && dropTarget === item.id}
+                  ondragover={(event) => { if (dragging && dragging !== item.id) { event.preventDefault(); dropTarget = item.id } }}
+                  ondrop={(event) => dropPhoto(event, item.id)}>
+                  <button type="button" aria-label={`Lihat foto ${index + 1}`} aria-pressed={index === photoIndex} draggable="true"
+                    onclick={() => selectedPhoto = item.id}
+                    ondragstart={(event) => { dragging = item.id; event.dataTransfer?.setData('text/plain', item.id) }}
+                    ondragend={() => { dragging = ''; if (!dropId) dropTarget = '' }}>
+                    {#if item.src}<img src={item.src} alt="" width="48" height="64" />{/if}
+                  </button>
+                </li>
+              {/each}
+            </ol>
           {/if}
-          <MoveButtons action="?/photoMove" id={photo.id} title={`foto ${index + 1}`} {index} count={photos.length} {form} />
-          {@render remove('?/photoDelete', photo.id, `Hapus foto ${index + 1}?`, 'Hapus foto')}
-        </div>
-      </li>
-    {/each}
-  </ol>
-  <AdminForm id="photo-drop" action="?/photoMove" source="photo-drop" {form} optimistic={() => {
-    dropBusy = true
-    return () => { dropBusy = false; dropId = ''; dropTarget = '' }
-  }}>
-    {#snippet children()}
-      <input type="hidden" name="id" value={dropId} />
-      <input type="hidden" name="target" value={dropTarget} />
-    {/snippet}
-  </AdminForm>
-</section>
+        {/if}
+        <ImageUpload product={product.id} label="+ Tambah foto" />
+      </div>
+      <AdminForm id="photo-drop" action="?/photoMove" source="photo-drop" {form} optimistic={() => {
+        dropBusy = true
+        return () => { dropBusy = false; dropId = ''; dropTarget = '' }
+      }}>
+        {#snippet children()}
+          <input type="hidden" name="id" value={dropId} />
+          <input type="hidden" name="target" value={dropTarget} />
+        {/snippet}
+      </AdminForm>
+    </section>
 
-{#snippet variantFields(variant, field, feedback)}
-  <label>Nama varian
-    <input name="name" value={variant?.name ?? ''} maxlength="100" required aria-invalid={field === 'name'} aria-describedby={field === 'name' ? feedback : undefined} />
-  </label>
-  <label>Ukuran varian
-    <input name="sizes" value={variant?.sizes.join(', ') ?? ''} maxlength="360" aria-invalid={field === 'sizes'} aria-describedby={field === 'sizes' ? feedback : undefined} />
-    <small>Pisahkan dengan koma.</small>
-  </label>
-{/snippet}
-
-<section id="variants" class="admin-section admin-panel" aria-labelledby="variants-heading">
-  <h2 id="variants-heading">Varian</h2>
-  {#if !variants.length}<p class="muted">Belum ada varian.</p>{/if}
-  <ol class="admin-list">
-    {#each variants as variant, index (variant.id)}
-      <li class="variant-row">
-        <div class="variant-photo">
-          {#if variant.src}
-            <img src={variant.src} width="60" height="65" alt="" />
-          {:else}<span class="admin-thumb">Foto</span>{/if}
-          <ImageUpload product={product.id} variant={variant.id} label={variant.src ? 'Ganti foto' : 'Tambah foto'} />
-        </div>
-        <AdminForm action="?/variantSave" source={`variant-${variant.id}`} {form} track>
-          {#snippet children(pending, field, feedback)}
-            <input type="hidden" name="id" value={variant.id} />
-            <div class="inline-fields">
-              {@render variantFields(variant, field, feedback)}
-              <div><button class="admin-button" type="submit" disabled={pending}>Simpan varian</button></div>
-            </div>
+    <section id="information" class="live-copy admin-section" aria-label="Teks produk">
+      {#key revision}
+        <AdminForm id="product-edit" errorId="product-edit-error" action="?/save" source="product" form={form === dismissed ? null : form} track>
+          {#snippet children(pending, field, feedback, dirty)}
+            <LiveCopy {product} {pending} {field} {feedback} />
+            <EditorSave {pending} {dirty} oncancel={cancelEdit} message={productFeedback?.message} />
           {/snippet}
         </AdminForm>
-        <div class="variant-controls">
-          <VariantStatus id={variant.id} name={variant.name} status={variant.status} {form} />
-          <div class="admin-actions">
-            <MoveButtons action="?/variantMove" id={variant.id} title={variant.name} {index} count={variants.length} {form} />
-            {@render remove('?/variantDelete', variant.id, `Hapus varian ${variant.name} beserta fotonya?`, 'Hapus varian')}
+      {/key}
+    </section>
+  </div>
+
+  <section id="size-chart" class="live-section admin-section" aria-labelledby="size-heading">
+    <h2 id="size-heading" class="live-summary"><span aria-hidden="true">›</span> Size Chart</h2>
+    {#if !chartComplete}<p class="live-note">{chart.length ? 'Tabel tampil di web setelah semua kolom terisi.' : 'Belum ada size chart. Bagian ini tidak tampil di web.'}</p>{/if}
+    <div class="live-chart" role="group" aria-label="Size chart">
+      <div class="live-chart-head" aria-hidden="true"><span><b>Size</b><b>Product Size (up to)</b><b>Book Fit</b></span></div>
+      {#snippet chartCells(row, field, feedback)}
+        <input name="size" value={row?.size ?? ''} maxlength="16" required placeholder="Size" aria-label="Size" aria-invalid={field === 'size'} aria-describedby={field === 'size' ? feedback : undefined} />
+        <input name="product_size" value={row?.product_size ?? ''} inputmode="decimal" maxlength="16" placeholder="–" aria-label="Product size" aria-invalid={field === 'product_size'} aria-describedby={field === 'product_size' ? feedback : undefined} />
+        <input name="book_fit" value={row?.book_fit ?? ''} inputmode="decimal" maxlength="16" placeholder="–" aria-label="Book fit" aria-invalid={field === 'book_fit'} aria-describedby={field === 'book_fit' ? feedback : undefined} />
+      {/snippet}
+      {#each chart as row, index (row.id)}
+        <div class="live-chart-row">
+          <AdminForm action="?/chartSave" source={`chart-${row.id}`} {form} track>
+            {#snippet children(pending, field, feedback, dirty)}
+              <input type="hidden" name="id" value={row.id} />
+              <div class="live-cells">
+                {@render chartCells(row, field, feedback)}
+                <span class="live-cell-save">{#if dirty || pending}<SaveButton {pending} />{/if}</span>
+              </div>
+            {/snippet}
+          </AdminForm>
+          <div class="admin-actions live-chart-tools">
+            <MoveButtons action="?/chartMove" id={row.id} title={`ukuran ${row.size}`} {index} count={chart.length} {form} />
+            {@render remove('?/chartDelete', row.id, `Hapus ukuran ${row.size}?`, `Hapus ukuran ${row.size}`, true)}
           </div>
         </div>
-      </li>
-    {/each}
-  </ol>
-  <div class="admin-panel">
-    <h3>Varian baru</h3>
-    <AdminForm action="?/variantAdd" source="variant-new" {form} track reset>
-      {#snippet children(pending, field, feedback)}
-        <div class="inline-fields">
-          {@render variantFields(null, field, feedback)}
-          <div><button class="admin-button" type="submit" disabled={pending}>Tambah varian</button></div>
-        </div>
-      {/snippet}
-    </AdminForm>
-  </div>
-</section>
-
-{#snippet chartFields(row, field, feedback)}
-  <label>Ukuran
-    <input name="size" value={row?.size ?? ''} maxlength="16" required aria-invalid={field === 'size'} aria-describedby={field === 'size' ? feedback : undefined} />
-  </label>
-  <label>Ukuran produk
-    <input name="product_size" value={row?.product_size ?? ''} inputmode="decimal" maxlength="16" aria-invalid={field === 'product_size'} aria-describedby={field === 'product_size' ? feedback : undefined} />
-  </label>
-  <label>Ukuran buku
-    <input name="book_fit" value={row?.book_fit ?? ''} inputmode="decimal" maxlength="16" aria-invalid={field === 'book_fit'} aria-describedby={field === 'book_fit' ? feedback : undefined} />
-  </label>
-{/snippet}
-
-<section id="size-chart" class="admin-section admin-panel" aria-labelledby="size-heading">
-  <h2 id="size-heading">Ukuran & size chart</h2>
-  {#key revision}
-    <label>Ukuran produk
-      <input name="sizes" form="product-edit" disabled={savingProduct} value={product.sizes.join(', ')} maxlength="360" aria-invalid={productFeedback?.field === "sizes"} aria-describedby={productFeedback?.field === "sizes" ? "product-edit-error" : undefined} oninput={externalInput} />
-      <small>Pisahkan dengan koma, misalnya S, M, L.</small>
-    </label>
-  {/key}
-  <p class="help">Tabel tampil di web setelah semua ukuran produk dan buku terisi.</p>
-  <ol class="admin-list">
-    {#each chart as row, index (row.id)}
-      <li class="admin-panel">
-        <h3>{row.size}</h3>
-        <AdminForm action="?/chartSave" source={`chart-${row.id}`} {form} track>
+      {/each}
+      <div class="live-chart-row is-new">
+        <AdminForm action="?/chartAdd" source="chart-new" {form} track reset>
           {#snippet children(pending, field, feedback)}
-            <input type="hidden" name="id" value={row.id} />
-            <div class="admin-stack">
-              {@render chartFields(row, field, feedback)}
-              <div><button class="admin-button" type="submit" disabled={pending}>Simpan ukuran</button></div>
+            <div class="live-cells">
+              {@render chartCells(null, field, feedback)}
+              <span class="live-cell-save"><button class="admin-button" type="submit" disabled={pending}>+ Tambah ukuran</button></span>
             </div>
           {/snippet}
         </AdminForm>
-        <div class="admin-actions">
-          <MoveButtons action="?/chartMove" id={row.id} title={row.size} {index} count={chart.length} {form} />
-          {@render remove('?/chartDelete', row.id, `Hapus ukuran ${row.size}?`, 'Hapus ukuran')}
-        </div>
-      </li>
-    {/each}
-  </ol>
-  <div class="admin-panel">
-    <h3>Ukuran baru</h3>
-    <AdminForm action="?/chartAdd" source="chart-new" {form} track reset>
-      {#snippet children(pending, field, feedback)}
-        <div class="admin-stack">
-          {@render chartFields(null, field, feedback)}
-          <div><button class="admin-button" type="submit" disabled={pending}>Tambah ukuran</button></div>
-        </div>
-      {/snippet}
-    </AdminForm>
-  </div>
-</section>
-
-<section id="price" class="admin-panel admin-section" aria-labelledby="price-heading">
-  <h2 id="price-heading">Harga</h2>
-  {#if 'price_text' in product}
-    {#key revision}
-      <label>Harga di katalog
-        <input name="price_text" form="product-edit" disabled={savingProduct} value={product.price_text ?? ''} maxlength="40" placeholder="Rp85.000" aria-invalid={productFeedback?.field === "price_text"} aria-describedby={productFeedback?.field === "price_text" ? "product-edit-error" : undefined} oninput={externalInput} />
-        <small>Kosongkan jika harga belum tersedia.</small>
-      </label>
-    {/key}
-  {:else}
-    <p class="muted">Kolom harga belum tersedia.</p>
-  {/if}
-</section>
-</div>
-<aside class="admin-stack editor-aside" aria-label="Status dan pratinjau">
-  <section class="admin-panel">
-    <h2>Status produk</h2>
-    <div class="status-line"><span>Tampil</span><ProductSwitch id={product.id} name={product.name} field="published" value={product.published} {form} /></div>
-    <div class="status-line"><span>Sorotan</span><ProductSwitch id={product.id} name={product.name} field="highlight" value={product.highlight} {form} /></div>
-    <h3>Pratinjau katalog</h3>
-    <div class="catalog-preview">
-      <ProductPhoto src={photos[0]?.src} alt="" width={160} height={214} />
-      <p>{draftName ?? product.name} {draftType ?? product.type}</p>
+      </div>
     </div>
-    {#if product.published}<a class="admin-text" href={`/p/${product.slug}`} target="_blank" rel="noopener">Lihat di web ↗</a>{/if}
   </section>
-  <section class="admin-panel">
-    <h2>Hapus produk</h2>
-    <p class="muted">Foto, varian, dan ukuran produk ikut dihapus.</p>
-    {@render remove('?/delete', product.id, `Hapus produk ${product.name} beserta semua foto, varian, dan ukuran?`, 'Hapus produk')}
+
+  <section id="variants" class="live-section admin-section" aria-labelledby="variants-heading">
+    <h2 id="variants-heading" class="live-summary"><span aria-hidden="true">›</span> Available Pieces</h2>
+    {#if !variants.length}<p class="live-note">Belum ada varian. Di web tampil “Varian segera hadir”.</p>{/if}
+    <ul class="live-variants">
+      {#each variants as variant, index (variant.id)}
+        <li class="live-variant">
+          <ProductPhoto src={variant.src} alt="" width={300} height={400} />
+          <AdminForm action="?/variantSave" source={`variant-${variant.id}`} {form} track>
+            {#snippet children(pending, field, feedback, dirty)}
+              <input type="hidden" name="id" value={variant.id} />
+              <p class="live-caption">
+                <span class="live-grow"><input use:grow size="1" name="name" value={variant.name} maxlength="100" required placeholder="Nama varian" aria-label={`Nama varian ${index + 1}`} aria-invalid={field === 'name'} aria-describedby={field === 'name' ? feedback : undefined} /></span>
+                <span class="live-size"><span aria-hidden="true">,</span> size <span class="live-grow"><input use:grow size="1" name="sizes" value={variant.sizes.join(', ')} maxlength="360" placeholder="–" aria-label={`Ukuran ${variant.name}, pisahkan dengan koma`} aria-invalid={field === 'sizes'} aria-describedby={field === 'sizes' ? feedback : undefined} /></span></span>
+              </p>
+              {#if dirty || pending}<SaveButton {pending} />{/if}
+            {/snippet}
+          </AdminForm>
+          <AdminForm action="?/variantStatus" source={`status-${variant.id}`} {form}>
+            {#snippet children(pending)}
+              <input type="hidden" name="id" value={variant.id} />
+              <select name="status" class="live-status" class:is-out={variant.status !== 'available'} value={variant.status} disabled={pending} aria-label={`Status ${variant.name}`}
+                onchange={(event) => event.currentTarget.form?.requestSubmit()}>
+                {#each Object.entries(statuses) as [key, label] (key)}<option value={key}>{label}</option>{/each}
+              </select>
+            {/snippet}
+          </AdminForm>
+          <div class="live-variant-tools">
+            <ImageUpload product={product.id} variant={variant.id} label={variant.src ? 'Ganti foto' : '+ Foto'} />
+            <div class="admin-actions">
+              <MoveButtons action="?/variantMove" id={variant.id} title={variant.name} {index} count={variants.length} {form} sideways />
+              {@render remove('?/variantDelete', variant.id, `Hapus varian ${variant.name} beserta fotonya?`, `Hapus varian ${variant.name}`, true)}
+            </div>
+          </div>
+        </li>
+      {/each}
+      <li class="live-variant">
+        {#if addingVariant}
+          <AdminForm action="?/variantAdd" source="variant-new" {form} track reset>
+            {#snippet children(pending, field, feedback)}
+              <div class="live-new">
+                <label>Nama varian <input name="name" maxlength="100" required aria-invalid={field === 'name'} aria-describedby={field === 'name' ? feedback : undefined} /></label>
+                <label>Ukuran <input name="sizes" maxlength="360" placeholder="1, 2" aria-invalid={field === 'sizes'} aria-describedby={field === 'sizes' ? feedback : undefined} /></label>
+                <div class="admin-actions">
+                  <button class="admin-button primary" type="submit" disabled={pending}>Tambah</button>
+                  <button class="admin-button" type="button" disabled={pending} onclick={() => addingVariant = false}>Batal</button>
+                </div>
+                <small class="muted">Foto varian bisa ditambah setelah ini.</small>
+              </div>
+            {/snippet}
+          </AdminForm>
+        {:else}
+          <button type="button" class="live-add-tile" onclick={async () => { addingVariant = true; await tick(); /** @type {HTMLInputElement | null} */ (document.querySelector('.live-new input[name=name]'))?.focus() }}><span aria-hidden="true">+</span> Tambah varian</button>
+        {/if}
+      </li>
+    </ul>
   </section>
-</aside>
-</div>
+</article>
 
 <style>
-.editor-layout { display: grid; gap: 16px; align-items: start; }
-.status-line { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--admin-line); }
-.catalog-preview { display: grid; justify-items: center; gap: 8px; font: 400 17px/1.3 var(--serif); text-align: center; }
-.catalog-preview > :global(:is(img, .photo-pending)) { width: min(100%, 160px); aspect-ratio: 3 / 4; object-fit: cover; }
-.photo-grid { grid-template-columns: repeat(auto-fill, minmax(min(145px, 100%), 1fr)); }
-.photo-item { border: 1px solid var(--admin-line); border-radius: 8px; }
-.photo-item img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 7px 7px 0 0; }
-.photo-item.drop-target { outline: 2px solid var(--admin-copper); }
-.photo-caption { padding: 8px; display: grid; gap: 5px; justify-items: start; }
-.variant-row { display: grid; align-items: start; gap: 10px; padding: 14px 0; border-top: 1px solid var(--admin-line); }
-.variant-photo { display: flex; gap: 10px; align-items: center; }
-.variant-photo img { width: 56px; height: 60px; object-fit: cover; border-radius: 5px; }
-.variant-controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
-.inline-fields { display: grid; gap: 8px; }
-@media (hover: hover) and (pointer: fine) { .photo-item img { cursor: grab; } }
-@media (min-width: 768px) {
-  .inline-fields { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: start; }
-  .inline-fields > div { padding-top: 25px; }
-  .variant-row { grid-template-columns: 104px minmax(0, 1fr); gap: 8px 12px; }
-  .variant-photo { grid-row: span 2; flex-direction: column; align-items: flex-start; }
+.live-product { padding: clamp(20px, 4vw, 56px); }
+.live-overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 4vw, 64px); align-items: start; }
+.live-gallery { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; }
+.live-photo { grid-column: 2; grid-row: 1; }
+.live-photo > :global(:is(img, .photo-pending)) { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: var(--bg-soft); }
+.live-arrow { grid-row: 1; width: 44px; height: 44px; padding: 0; font-size: 48px; line-height: 1; }
+.live-arrow:first-child { grid-column: 1; }
+.live-arrow:last-child { grid-column: 3; }
+.live-tools { display: grid; gap: 10px; margin: 14px 44px 0; font: 14px/1.5 var(--admin-font); color: var(--admin-ink); }
+.live-tag { font-weight: 600; }
+.live-thumbs { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.live-thumbs button { display: block; width: 44px; height: 58px; padding: 0; border-radius: 4px; overflow: hidden; outline-offset: 2px; opacity: .7; }
+.live-thumbs button[aria-pressed=true] { opacity: 1; outline: 2px solid var(--admin-ink); }
+.live-thumbs img { width: 100%; height: 100%; object-fit: cover; }
+.live-thumbs li.drop-target button { outline: 2px dashed var(--admin-copper); }
+.live-copy { font-size: clamp(19px, 2.1vw, 25px); }
+.live-section { margin-top: clamp(44px, 6vw, 80px); }
+.live-chart { margin-top: 20px; display: grid; }
+.live-chart-head, .live-chart-row { display: grid; grid-template-columns: minmax(0, 1fr) 170px; align-items: center; }
+.live-chart-head > span:first-child, .live-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 88px; align-items: stretch; }
+.live-chart-head b { padding: 14px; background: var(--bg-soft); border: 1px solid var(--line); margin: 0 0 0 -1px; font-weight: 400; text-align: center; }
+.live-chart .live-cells > input { padding: 14px 8px; text-align: center; border-radius: 0; border: 1px solid var(--line); margin: -1px 0 0 -1px; }
+.live-chart .live-cells > input:first-of-type { background: var(--bg-soft); }
+.live-cell-save, .live-chart-tools { padding-inline: 8px; font: 14px var(--admin-font); }
+.live-chart-tools { flex-wrap: nowrap; }
+.live-chart .live-chart-row :global(.admin-button) { min-height: 36px; min-width: 36px; padding: 4px 9px; }
+.live-chart .is-new { margin-top: 10px; grid-template-columns: 1fr; }
+.live-chart .is-new .live-cells { grid-template-columns: repeat(3, minmax(0, 1fr)) 88px 170px; }
+.live-chart .is-new .live-cell-save { grid-column: span 2; }
+.live-chart .is-new .live-cells > input { border-style: dashed; background: #fff; margin: 0 0 0 -1px; }
+.live-variants { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 32px 20px; padding: 0; margin: 26px 0 0; }
+.live-variant { display: grid; align-content: start; gap: 8px; }
+.live-variant > :global(:is(img, .photo-pending)) { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: var(--bg-soft); }
+.live-caption { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 .3em; margin: 0 0 4px; font-size: 20px; line-height: 1.3; text-align: center; }
+.live-caption input { text-align: center; }
+.live-size { display: inline-flex; align-items: baseline; gap: .25em; color: var(--ink-soft); }
+.live-variant :global(.admin-button) { min-height: 36px; min-width: 36px; padding: 4px 9px; }
+.live-status { min-height: 36px; padding-block: 4px; }
+.live-status.is-out { color: #8a532e; }
+.live-variant-tools { display: grid; gap: 6px; font: 13px/1.4 var(--admin-font); color: var(--admin-ink); }
+.live-add-tile { display: grid; place-content: center; gap: 4px; width: 100%; aspect-ratio: 3 / 4; border: 1px dashed var(--admin-field); background: var(--admin-paper); color: var(--admin-ink); font: 600 14px var(--admin-font); border-radius: 4px; }
+.live-add-tile span { font-size: 30px; font-weight: 400; line-height: 1; }
+.live-new { display: grid; gap: 10px; padding: 12px; border: 1px dashed var(--admin-field); border-radius: 4px; font: 14px/1.5 var(--admin-font); color: var(--admin-ink); }
+@media (hover: hover) and (pointer: fine) {
+  .live-add-tile:hover { background: #eeeef0; }
+  .live-thumbs button:hover { opacity: 1; }
 }
-@media (min-width: 1024px) {
-  .editor-layout { grid-template-columns: minmax(0, 1fr) minmax(208px, 25%); }
-  .editor-aside { position: sticky; top: calc(var(--admin-header-height) + 64px); max-height: calc(100dvh - var(--admin-header-height) - 74px); overflow-y: auto; padding: 3px; margin: -3px; }
+@media (max-width: 760px) {
+  .live-overview { grid-template-columns: 1fr; }
+  .live-gallery { max-width: 480px; width: 100%; margin-inline: auto; }
+  .live-variants { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 14px; }
+  .live-chart-head { display: none; }
+  .live-chart-row { grid-template-columns: 1fr; gap: 6px; padding-block: 10px; border-bottom: 1px solid var(--line); }
+  .live-cells, .live-chart .is-new .live-cells { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .live-cell-save, .live-chart .is-new .live-cell-save { grid-column: 1 / -1; padding: 6px 0 0; }
+  .live-cell-save:empty { display: none; }
+  .live-chart-tools { padding: 0; }
 }
 </style>

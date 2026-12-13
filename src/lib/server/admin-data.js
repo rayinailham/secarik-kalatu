@@ -185,7 +185,7 @@ export async function productEditor(db, id) {
   )
   return {
     product,
-    photos: photos.map((photo) => ({ ...photo, src: photoUrl(photo.thumb_path ?? photo.path) })),
+    photos: photos.map((photo) => ({ ...photo, src: photoUrl(photo.thumb_path ?? photo.path), full: photoUrl(photo.path) })),
     variants: variants.map((variant) => ({ ...variant, src: photoUrl(variant.thumb_path ?? variant.photo_path) })),
     chart,
   }

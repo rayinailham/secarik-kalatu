@@ -12,7 +12,7 @@ const route = $derived(page.route.id)
 const productRoute = $derived(route?.startsWith('/admin/products'))
 const title = $derived(route === '/admin/products/[id]' ? 'Ubah produk' :
   route === '/admin/products/new' ? 'Tambah produk' :
-  route === '/admin/products' ? 'Daftar produk' :
+  route === '/admin/products' ? 'Katalog' :
   route === '/admin/tampilan' ? 'Tampilan toko' :
   route === '/admin/faq' ? 'FAQ' :
   route === '/admin/settings' ? 'Pengaturan' : 'Beranda')
@@ -73,7 +73,7 @@ function keepVisible(event) {
     <a href="/admin" aria-current={route === '/admin' ? 'page' : undefined}>Beranda</a>
     <div class="admin-nav-group">
       <span>Produk</span>
-      <a href="/admin/products" aria-current={route === '/admin/products' ? 'page' : undefined} class:active={route === '/admin/products/[id]'}>Daftar produk</a>
+      <a href="/admin/products" aria-current={route === '/admin/products' ? 'page' : undefined} class:active={route === '/admin/products/[id]'}>Katalog</a>
       <a href="/admin/products/new" aria-current={route === '/admin/products/new' ? 'page' : undefined}>Tambah produk</a>
     </div>
     <a href="/admin/tampilan" aria-current={route === '/admin/tampilan' ? 'page' : undefined}>Tampilan toko</a>

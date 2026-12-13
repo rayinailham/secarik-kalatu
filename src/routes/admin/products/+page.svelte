@@ -1,112 +1,78 @@
 <script>
 import { onMount } from 'svelte'
+import AdminForm from '$lib/components/admin/AdminForm.svelte'
 import MoveButtons from '$lib/components/admin/MoveButtons.svelte'
 import ProductSwitch from '$lib/components/admin/ProductSwitch.svelte'
+import ProductPhoto from '$lib/components/ProductPhoto.svelte'
 import { useAdmin } from '$lib/components/admin/context'
-/** @typedef {import('./$types').PageData['products'][number]} Product */
 /** @type {{ data: import('./$types').PageData, form: import('./$types').ActionData }} */
 const { data, form } = $props()
 const admin = useAdmin()
 onMount(() => { if (data.deleted) admin.saved() })
-
-let query = $state('')
-let filter = $state('Semua')
-/** @type {{ label: string, match: (p: Product) => boolean }[]} */
-const tabs = [
-  { label: 'Semua', match: () => true },
-  { label: 'Tampil', match: (product) => product.published },
-  { label: 'Disembunyikan', match: (product) => !product.published },
-  { label: 'Belum ada foto', match: (product) => !product.thumb },
-]
-const showPrice = $derived(data.products.some((product) => product.priceText !== undefined))
-const visible = $derived(data.products.filter((product) => tabs.find((tab) => tab.label === filter)?.match(product) &&
-  product.name.toLocaleLowerCase('id').includes(query.trim().toLocaleLowerCase('id'))))
+const hidden = $derived(data.products.filter((product) => !product.published).length)
 </script>
 
-<div class="admin-heading">
-  <h1>Daftar produk</h1>
-  <a class="admin-button primary" href="/admin/products/new">Tambah produk</a>
+<div class="live-bar">
+  <h1>Katalog</h1>
+  <a class="admin-button primary" href="/admin/products/new">+ Tambah produk</a>
 </div>
-<div class="catalog-admin">
-  <div class="filters" role="group" aria-label="Filter produk">
-    {#each tabs as tab (tab.label)}
-      <button type="button" aria-pressed={filter === tab.label} onclick={() => filter = tab.label}>
-        {tab.label} <span>{data.products.filter(tab.match).length}</span>
-      </button>
+<p class="live-hint muted">Urutan dan tampilan sama seperti katalog di web. {data.products.length} produk{#if hidden}, {hidden} disembunyikan (tampil pudar, tidak muncul di web){/if}. Judul katalog diubah di <a class="admin-text" href="/admin/tampilan">Tampilan toko</a>.</p>
+
+<section class="live-page live-catalog" aria-labelledby="catalog-heading">
+  <h2 id="catalog-heading">{data.catalog.title}</h2>
+  {#if data.catalog.intro}<p class="live-intro">{data.catalog.intro}</p>{/if}
+  <ul class="live-grid">
+    {#each data.products as product, index (product.id)}
+      {@const href = `/admin/products/${product.id}`}
+      <li class:is-hidden={!product.published}>
+        <a class="live-card" {href} aria-label={`Ubah ${product.name} ${product.type}`}>
+          <span class="live-card-photo">
+            <ProductPhoto src={product.thumb} alt="" />
+            {#if !product.published}<span class="live-flag">Disembunyikan</span>{:else if product.highlight}<span class="live-flag">Sorotan</span>{/if}
+          </span>
+          <span class="live-caption-line">{product.name} {product.type}</span>
+          {#if product.priceText}<span class="live-price-line">{product.priceText}</span>{/if}
+        </a>
+        <div class="live-card-tools">
+          <a class="admin-button primary" {href}>Ubah</a>
+          <MoveButtons action="?/move" id={product.id} title={product.name} {index} count={data.products.length} {form} sideways />
+          <span class="live-switch">Tampil <ProductSwitch id={product.id} name={product.name} field="published" value={product.published} {form} /></span>
+          <span class="live-switch">Sorotan <ProductSwitch id={product.id} name={product.name} field="highlight" value={product.highlight} {form} /></span>
+          <AdminForm action={`/admin/products/${product.id}?/delete`} source={`delete-${product.id}`} {form} confirm={`Hapus produk ${product.name} beserta semua foto, varian, dan ukuran?`}>
+            {#snippet children(pending)}
+              <button class="admin-button danger" type="submit" disabled={pending} aria-label={`Hapus ${product.name}`}>Hapus{#if pending}<span class="admin-spinner" aria-hidden="true"></span>{/if}</button>
+            {/snippet}
+          </AdminForm>
+        </div>
+      </li>
     {/each}
-  </div>
-  <div class="search">
-    <label>Cari nama produk <input type="search" bind:value={query} /></label>
-  </div>
-  {#if visible.length}
-    <table class="products" aria-label="Daftar produk">
-      <thead><tr>
-        <th scope="col">Produk</th><th scope="col">Varian</th>{#if showPrice}<th scope="col">Harga</th>{/if}
-        <th scope="col">Tampil</th><th scope="col">Sorotan</th><th scope="col">Urutan</th><th scope="col">Aksi</th>
-      </tr></thead>
-      <tbody>
-        {#each visible as product (product.id)}
-          {@const href = `/admin/products/${product.id}`}
-          <tr>
-            <th scope="row">
-              <a class="admin-list-title row-link" href={href}>
-                {#if product.thumb}<img src={product.thumb} alt="" width="56" height="60" />{:else}<span class="admin-thumb">Foto</span>{/if}
-                <span>{product.name}<small class="muted">{product.type}</small></span>
-              </a>
-            </th>
-            <td><span class="cell-label">Varian</span><span>{product.available} tersedia · {product.booked} dibooking · {product.sold} terjual</span></td>
-            {#if showPrice}<td><span class="cell-label">Harga</span><span>{product.priceText?.trim() || 'Belum diisi'}</span></td>{/if}
-            <td><span class="cell-label">Tampil</span><ProductSwitch id={product.id} name={product.name} field="published" value={product.published} {form} /></td>
-            <td><span class="cell-label">Sorotan</span><ProductSwitch id={product.id} name={product.name} field="highlight" value={product.highlight} {form} /></td>
-            <td><span class="cell-label">Urutan</span><MoveButtons action="?/move" id={product.id} title={product.name} index={data.products.indexOf(product)} count={data.products.length} {form} /></td>
-            <td>
-              <div class="admin-actions">
-                <a class="admin-text edit" href={href} aria-label={`Ubah ${product.name}`}>Ubah</a>
-                {#if product.published}<a class="admin-text" href={`/p/${product.slug}`} target="_blank" rel="noopener" aria-label={`Lihat ${product.name} di web`}>Lihat ↗</a>{/if}
-              </div>
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-  {:else}
-    <p class="empty muted">Tidak ada produk yang cocok.</p>
-  {/if}
-</div>
+    <li>
+      <a class="live-add-card" href="/admin/products/new"><span aria-hidden="true">+</span> Tambah produk</a>
+    </li>
+  </ul>
+</section>
 
 <style>
-.catalog-admin { background: #fff; border: 1px solid var(--admin-line); border-radius: 8px; }
-.filters { display: flex; flex-wrap: wrap; gap: 0 8px; padding-inline: 12px; border-bottom: 1px solid var(--admin-line); }
-.filters button { min-height: 44px; padding: 7px 9px; border-bottom: 2px solid transparent; }
-.filters button span { color: var(--admin-muted); padding-left: 3px; font-variant-numeric: tabular-nums; }
-.filters button[aria-pressed=true] { border-color: var(--admin-copper); color: var(--admin-copper); font-weight: 650; }
-.filters button:hover { background: var(--admin-paper); }
-.search { padding: 14px 16px; }
-.search label { max-width: 360px; }
-.products { width: 100%; border-collapse: collapse; text-align: left; }
-.products th, .products td { padding: 10px; border-top: 1px solid var(--admin-line); }
-.products thead th { font-weight: 650; background: var(--admin-paper); }
-.products th:first-child, .products td:first-child { padding-left: 16px; }
-.products th:last-child, .products td:last-child { padding-right: 16px; }
-.products td:last-child { white-space: nowrap; }
-.products td:nth-last-child(2) { min-width: 110px; }
-.products tr:hover td, .products tr:hover th[scope=row] { background: #fafafa; }
-.products tbody tr { position: relative; }
-.row-link { min-width: 145px; min-height: 44px; }
-.row-link::after { content: ''; position: absolute; inset: 0; }
-.products :is(td:last-child, :global(.admin-form)) { position: relative; z-index: 1; }
-.row-link small { display: block; font-weight: 400; }
-.cell-label { display: none; }
-.edit { font-weight: 650; }
-.empty { padding: 16px; }
-@media (width < 1024px) {
-  .products, .products tbody { display: block; }
-  .products thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
-  .products tbody { display: grid; padding: 0 12px 12px; gap: 10px; }
-  .products tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--admin-line); border-radius: 8px; padding: 8px 10px; }
-  .products tbody th:first-child, .products tbody td { padding: 4px; border: 0; }
-  .products tbody th, .products td:first-of-type { grid-column: 1 / -1; }
-  .products td:last-child { display: flex; align-items: flex-end; }
-  .cell-label { display: block; color: var(--admin-muted); font-size: 12px; font-weight: 550; }
+.live-catalog { padding: clamp(36px, 6vw, 80px) clamp(20px, 4vw, 56px); }
+.live-catalog h2 { margin: 0 0 clamp(32px, 5vw, 64px); text-align: center; font-size: clamp(35px, 4.2vw, 54px); }
+.live-intro { max-width: 54ch; text-align: center; margin: -16px auto 40px; }
+.live-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(40px, 6vw, 80px) clamp(20px, 6vw, 88px); max-width: 900px; list-style: none; margin: 0 auto; padding: 0; }
+.live-grid > li:last-child:nth-child(odd) { grid-column: 1 / -1; width: calc((100% - clamp(20px, 6vw, 88px)) / 2); justify-self: center; }
+.live-card { display: block; container-type: inline-size; text-align: center; }
+.live-card-photo { position: relative; display: block; }
+.live-card-photo > :global(:is(img, .photo-pending)) { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: var(--bg-soft); }
+.live-flag { position: absolute; left: 8px; top: 8px; padding: 2px 8px; border-radius: 4px; background: #fff; color: var(--admin-ink); font: 600 12px/1.6 var(--admin-font); }
+.is-hidden .live-card { opacity: .5; }
+/* wraps instead of cutting: unlike the web, the last product here is never alone on its row */
+.live-caption-line { display: block; margin-top: clamp(12px, 2vw, 20px); font-size: min(clamp(19px, 2.8vw, 30px), 12cqi); line-height: 1.3; text-wrap: balance; }
+.live-price-line { display: block; margin-top: 4px; font-size: 17px; }
+.live-card-tools { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 8px; margin-top: 12px; font: 13px/1.4 var(--admin-font); color: var(--admin-ink); }
+.live-card-tools :global(.admin-button) { min-height: 36px; min-width: 36px; padding: 4px 10px; }
+.live-add-card { display: grid; place-content: center; justify-items: center; gap: 6px; aspect-ratio: 3 / 4; border: 1px dashed var(--admin-field); border-radius: 4px; background: var(--admin-paper); color: var(--admin-ink); font: 600 15px var(--admin-font); }
+.live-add-card span { font-size: 40px; font-weight: 400; line-height: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .live-card:hover { opacity: .9; }
+  .is-hidden .live-card:hover { opacity: .65; }
+  .live-add-card:hover { background: #eeeef0; }
 }
 </style>
