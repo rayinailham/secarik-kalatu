@@ -13,6 +13,10 @@ let slug = $state(untrack(() => product.slug))
 let bullets = $state(untrack(() => product.bullets.map((value) => ({ id: nextId++, value }))))
 /** @type {HTMLUListElement | undefined} */
 let list = $state()
+/** @type {HTMLDetailsElement | undefined} */
+let more = $state()
+// Open "Detail lain" when the server rejects one of its fields; never close it on re-render.
+$effect(() => { if (more && (field === 'slug' || field === 'desc_id' || field === 'sizes')) more.open = true })
 const invalid = (/** @type {string} */ key) => ({ 'aria-invalid': field === key, 'aria-describedby': field === key ? feedback : undefined })
 
 /** @param {Element | null | undefined} element */
@@ -80,7 +84,7 @@ async function removeBullet(index) {
 {/if}
 <button type="button" class="admin-button live-add" disabled={pending || bullets.length >= 20} onclick={() => addBullet(bullets.length)}>+ Tambah poin</button>
 
-<details id="description" class="live-more admin-section" open={field === 'slug' || field === 'desc_id' || field === 'sizes' || undefined}>
+<details id="description" class="live-more admin-section" bind:this={more}>
   <summary>Detail lain <span class="muted">alamat, deskripsi, ukuran</span></summary>
   <div class="admin-stack">
     <label>Slug
@@ -89,11 +93,11 @@ async function removeBullet(index) {
       {#if slug !== product.slug}<small class="field-error">Tautan baru: /p/{slug}</small>{/if}
     </label>
     <label>Deskripsi (Indonesia)
-      <textarea name="desc_id" rows="4" maxlength="4000" required value={product.desc_id} {...invalid('desc_id')}></textarea>
+      <textarea name="desc_id" rows="4" maxlength="4000" required defaultValue={product.desc_id} {...invalid('desc_id')}></textarea>
       <small>Untuk Google dan pratinjau link. Tampil di halaman kalau belum ada poin.</small>
     </label>
     <label>Ukuran produk
-      <input name="sizes" value={product.sizes.join(', ')} maxlength="360" {...invalid('sizes')} />
+      <input name="sizes" defaultValue={product.sizes.join(', ')} maxlength="360" {...invalid('sizes')} />
       <small>Pisahkan dengan koma, misalnya S, M, L.</small>
     </label>
   </div>

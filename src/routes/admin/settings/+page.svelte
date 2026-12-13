@@ -34,13 +34,13 @@ const preview = $derived(orderMessage(template, 'Porta Book Pouch', 'Mata'))
       <section class="admin-panel">
         <h2>Kontak dan media sosial</h2>
         <label>Email
-          <input name="email" type="email" value={data.settings.email} maxlength="254" required aria-invalid={field === 'email'} aria-describedby={field === 'email' ? feedback : undefined} />
+          <input name="email" type="email" defaultValue={data.settings.email} maxlength="254" required aria-invalid={field === 'email'} aria-describedby={field === 'email' ? feedback : undefined} />
         </label>
         <label>Instagram
-          <input name="instagram" type="url" value={data.settings.instagram} maxlength="300" required aria-invalid={field === 'instagram'} aria-describedby={field === 'instagram' ? feedback : undefined} />
+          <input name="instagram" type="url" defaultValue={data.settings.instagram} maxlength="300" required aria-invalid={field === 'instagram'} aria-describedby={field === 'instagram' ? feedback : undefined} />
         </label>
         <label>TikTok
-          <input name="tiktok" type="url" value={data.settings.tiktok} maxlength="300" required aria-invalid={field === 'tiktok'} aria-describedby={field === 'tiktok' ? feedback : undefined} />
+          <input name="tiktok" type="url" defaultValue={data.settings.tiktok} maxlength="300" required aria-invalid={field === 'tiktok'} aria-describedby={field === 'tiktok' ? feedback : undefined} />
         </label>
       </section>
       <div class="admin-save"><SaveButton {pending} label="Simpan pengaturan" /></div>

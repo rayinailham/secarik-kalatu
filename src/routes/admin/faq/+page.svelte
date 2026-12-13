@@ -8,10 +8,10 @@ const { data, form } = $props()
 
 {#snippet fields(entry, field, feedback)}
   <label>Pertanyaan
-    <input name="title" value={entry?.title ?? ''} maxlength="160" required aria-invalid={field === 'title'} aria-describedby={field === 'title' ? feedback : undefined} />
+    <input name="title" defaultValue={entry?.title ?? ''} maxlength="160" required aria-invalid={field === 'title'} aria-describedby={field === 'title' ? feedback : undefined} />
   </label>
   <label>Jawaban
-    <textarea name="body" value={entry?.body ?? ''} maxlength="8000" rows="5" required aria-invalid={field === 'body'} aria-describedby={field === 'body' ? feedback : undefined}></textarea>
+    <textarea name="body" defaultValue={entry?.body ?? ''} maxlength="8000" rows="5" required aria-invalid={field === 'body'} aria-describedby={field === 'body' ? feedback : undefined}></textarea>
     <small>Tautan ditulis seperti [katalog](#catalog).</small>
   </label>
 {/snippet}

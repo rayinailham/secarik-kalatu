@@ -8,12 +8,11 @@ let reveal = $state(false)
 
 <div class="login">
   <!-- The same fabric as the public hero: the one motif that says "this is secarik.kalatu". -->
-  <div class="login__fabric" aria-hidden="true">
-    <span class="login__mark">secarik.kalatu</span>
-  </div>
+  <div class="login__fabric" aria-hidden="true"></div>
 
   <section class="login__panel" aria-labelledby="login-title">
     <div class="login__inner">
+      <img class="login__logo" src="/brand/logo-kalatu.webp" width="501" height="244" alt="secarik.kalatu" />
       <h1 id="login-title">Masuk</h1>
       <p class="login__lead">Ruang kelola katalog secarik.kalatu.</p>
 
@@ -65,12 +64,7 @@ let reveal = $state(false)
   inset: 0;
   background: linear-gradient(to top, rgb(28 22 19 / 0.55), rgb(28 22 19 / 0) 60%);
 }
-.login__mark {
-  position: relative;
-  z-index: 1;
-  font: 400 clamp(26px, 4vw, 40px)/1 'Fraunces', var(--serif);
-  color: #fbf8f4;
-}
+.login__logo { width: 150px; height: auto; margin-bottom: 28px; }
 
 .login__panel {
   display: grid;

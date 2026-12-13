@@ -23,10 +23,10 @@ function edit(event) {
 
 <div class="admin-stack">
   <label>Nama
-    <input name="name" value={product?.name ?? ''} required maxlength="100" aria-invalid={field === 'name'} aria-describedby={field === 'name' ? feedback : undefined} />
+    <input name="name" defaultValue={product?.name ?? ''} required maxlength="100" aria-invalid={field === 'name'} aria-describedby={field === 'name' ? feedback : undefined} />
   </label>
   <label>Jenis
-    <input name="type" value={product?.type ?? ''} required maxlength="100" aria-invalid={field === 'type'} aria-describedby={field === 'type' ? feedback : undefined} />
+    <input name="type" defaultValue={product?.type ?? ''} required maxlength="100" aria-invalid={field === 'type'} aria-describedby={field === 'type' ? feedback : undefined} />
   </label>
   <label>Slug
     <input name="slug" bind:value={slug} required maxlength="80" pattern="[a-z0-9\-]+" autocomplete="off" autocapitalize="off" spellcheck="false" aria-invalid={field === 'slug'} aria-describedby={field === 'slug' ? feedback : undefined} />
@@ -34,10 +34,10 @@ function edit(event) {
     {#if product && slug !== product.slug}<small class="field-error">Tautan baru: /p/{slug}</small>{/if}
   </label>
   <label id="description" class="admin-section">Deskripsi (Indonesia)
-    <textarea name="desc_id" rows="5" maxlength="4000" required value={product?.desc_id ?? ''} aria-invalid={field === 'desc_id'} aria-describedby={field === 'desc_id' ? feedback : undefined}></textarea>
+    <textarea name="desc_id" rows="5" maxlength="4000" required defaultValue={product?.desc_id ?? ''} aria-invalid={field === 'desc_id'} aria-describedby={field === 'desc_id' ? feedback : undefined}></textarea>
   </label>
   {#if showSizes}<label>Ukuran
-    <input name="sizes" value={product?.sizes.join(', ') ?? ''} maxlength="360" aria-invalid={field === 'sizes'} aria-describedby={field === 'sizes' ? feedback : undefined} />
+    <input name="sizes" defaultValue={product?.sizes.join(', ') ?? ''} maxlength="360" aria-invalid={field === 'sizes'} aria-describedby={field === 'sizes' ? feedback : undefined} />
     <small>Pisahkan dengan koma, misalnya S, M, L.</small>
   </label>
   {/if}

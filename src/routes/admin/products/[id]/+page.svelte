@@ -172,9 +172,9 @@ onMount(() => {
     <div class="live-chart" role="group" aria-label="Size chart">
       <div class="live-chart-head" aria-hidden="true"><span><b>Size</b><b>Product Size (up to)</b><b>Book Fit</b></span></div>
       {#snippet chartCells(row, field, feedback)}
-        <input name="size" value={row?.size ?? ''} maxlength="16" required placeholder="Size" aria-label="Size" aria-invalid={field === 'size'} aria-describedby={field === 'size' ? feedback : undefined} />
-        <input name="product_size" value={row?.product_size ?? ''} inputmode="decimal" maxlength="16" placeholder="–" aria-label="Product size" aria-invalid={field === 'product_size'} aria-describedby={field === 'product_size' ? feedback : undefined} />
-        <input name="book_fit" value={row?.book_fit ?? ''} inputmode="decimal" maxlength="16" placeholder="–" aria-label="Book fit" aria-invalid={field === 'book_fit'} aria-describedby={field === 'book_fit' ? feedback : undefined} />
+        <input name="size" defaultValue={row?.size ?? ''} maxlength="16" required placeholder="Size" aria-label="Size" aria-invalid={field === 'size'} aria-describedby={field === 'size' ? feedback : undefined} />
+        <input name="product_size" defaultValue={row?.product_size ?? ''} inputmode="decimal" maxlength="16" placeholder="–" aria-label="Product size" aria-invalid={field === 'product_size'} aria-describedby={field === 'product_size' ? feedback : undefined} />
+        <input name="book_fit" defaultValue={row?.book_fit ?? ''} inputmode="decimal" maxlength="16" placeholder="–" aria-label="Book fit" aria-invalid={field === 'book_fit'} aria-describedby={field === 'book_fit' ? feedback : undefined} />
       {/snippet}
       {#each chart as row, index (row.id)}
         <div class="live-chart-row">
@@ -217,8 +217,8 @@ onMount(() => {
             {#snippet children(pending, field, feedback, dirty)}
               <input type="hidden" name="id" value={variant.id} />
               <p class="live-caption">
-                <span class="live-grow"><input use:grow size="1" name="name" value={variant.name} maxlength="100" required placeholder="Nama varian" aria-label={`Nama varian ${index + 1}`} aria-invalid={field === 'name'} aria-describedby={field === 'name' ? feedback : undefined} /></span>
-                <span class="live-size"><span aria-hidden="true">,</span> size <span class="live-grow"><input use:grow size="1" name="sizes" value={variant.sizes.join(', ')} maxlength="360" placeholder="–" aria-label={`Ukuran ${variant.name}, pisahkan dengan koma`} aria-invalid={field === 'sizes'} aria-describedby={field === 'sizes' ? feedback : undefined} /></span></span>
+                <span class="live-grow"><input use:grow size="1" name="name" defaultValue={variant.name} maxlength="100" required placeholder="Nama varian" aria-label={`Nama varian ${index + 1}`} aria-invalid={field === 'name'} aria-describedby={field === 'name' ? feedback : undefined} /></span>
+                <span class="live-size"><span aria-hidden="true">,</span> size <span class="live-grow"><input use:grow size="1" name="sizes" defaultValue={variant.sizes.join(', ')} maxlength="360" placeholder="–" aria-label={`Ukuran ${variant.name}, pisahkan dengan koma`} aria-invalid={field === 'sizes'} aria-describedby={field === 'sizes' ? feedback : undefined} /></span></span>
               </p>
               {#if dirty || pending}<SaveButton {pending} />{/if}
             {/snippet}

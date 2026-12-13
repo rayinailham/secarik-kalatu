@@ -39,9 +39,9 @@ const feedback = $derived(form !== dismissed && form?.source === 'storefront' &&
               <label class:wide={max >= 200}>
                 {label}
                 {#if max >= 200 && !key.endsWith('Alt')}
-                  <textarea name={key} form="storefront-copy" disabled={savingCopy} rows="2" maxlength={max} required={!optional} value={text} aria-invalid={invalid} aria-describedby={invalid ? "storefront-error" : undefined} oninput={track}></textarea>
+                  <textarea name={key} form="storefront-copy" disabled={savingCopy} rows="2" maxlength={max} required={!optional} defaultValue={text} aria-invalid={invalid} aria-describedby={invalid ? "storefront-error" : undefined} oninput={track}></textarea>
                 {:else}
-                  <input name={key} form="storefront-copy" disabled={savingCopy} maxlength={max} required={!optional} value={text} aria-invalid={invalid} aria-describedby={invalid ? "storefront-error" : undefined} oninput={track} />
+                  <input name={key} form="storefront-copy" disabled={savingCopy} maxlength={max} required={!optional} defaultValue={text} aria-invalid={invalid} aria-describedby={invalid ? "storefront-error" : undefined} oninput={track} />
                 {/if}
               </label>
             {/each}

@@ -87,7 +87,7 @@ function keepVisible(event) {
     {@render children()}
   {:else}
     <aside class="admin-sidebar">
-      <a class="admin-brand" href="/admin">secarik.kalatu</a>
+      <a class="admin-brand" href="/admin"><img src="/brand/logo-kalatu.webp" width="501" height="244" alt="secarik.kalatu, ke beranda admin" /></a>
       {@render nav()}
     </aside>
     <header class="admin-header">
@@ -122,7 +122,7 @@ function keepVisible(event) {
     }}>
       <div>
         <div class="admin-drawer-head">
-          <a class="admin-brand" href="/admin">secarik.kalatu</a>
+          <a class="admin-brand" href="/admin"><img src="/brand/logo-kalatu.webp" width="501" height="244" alt="secarik.kalatu, ke beranda admin" /></a>
           <button type="button" class="admin-button" aria-label="Tutup menu" onclick={() => drawer?.close()}>×</button>
         </div>
         {@render nav()}

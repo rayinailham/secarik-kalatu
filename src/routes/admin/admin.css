@@ -25,7 +25,8 @@
 }
 .admin-shell, .admin-topbar { width: min(100%, 1184px); margin-inline: auto; padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
 .admin-sidebar { display: none; }
-.admin-brand { display: inline-flex; align-items: center; min-height: 44px; color: var(--admin-copper); font: 400 23px/1 'Fraunces', var(--serif); }
+.admin-brand { display: inline-flex; align-items: center; min-height: 44px; }
+.admin-brand img { width: 108px; height: auto; }
 .admin-header { z-index: 6; position: sticky; top: 0; border-bottom: 1px solid var(--admin-line); background: #fff; padding-top: env(safe-area-inset-top); }
 .admin-topbar { display: flex; gap: 12px; align-items: center; min-height: 63px; }
 .admin-location { flex: 1; min-width: 0; }
@@ -164,8 +165,10 @@ html:has(.admin-drawer[open]) { overflow: hidden; }
 .live-grow > :is(input, textarea) { grid-area: 1 / 1; min-width: 2ch; overflow: hidden; }
 .live-price { margin: -14px 0 16px; }
 .live-bullets { margin: 0; padding-left: 1.15em; }
+.live-bullets li { position: relative; }
 .live-bullets li + li { margin-top: 12px; }
-.live-row-tools { display: none; gap: 4px; margin-top: 6px; font: 14px var(--admin-font); }
+/* floats over the next line so showing/hiding it never shifts the page under the pointer */
+.live-row-tools { display: none; position: absolute; z-index: 2; right: 0; top: calc(100% + 4px); gap: 4px; padding: 4px; background: #fff; border: 1px solid var(--admin-line); border-radius: 8px; box-shadow: 0 4px 14px #2525281a; font: 14px var(--admin-font); }
 .live-bullets li:focus-within .live-row-tools { display: flex; }
 .live-row-tools .admin-button { min-height: 36px; min-width: 36px; padding: 0 8px; }
 .live-add { margin-top: 16px; font-size: 14px; font-family: var(--admin-font); }
