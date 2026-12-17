@@ -2,14 +2,29 @@ import { FieldError, listProducts, mutation, saveOrder } from '$lib/server/admin
 import { checked, database } from '$lib/server/db'
 import { loadStorefront, publicRead } from '$lib/server/public-data'
 import { catalogList, readJson } from '$lib/admin-draft'
+import { deleteDraft, draftJson, loadDraft, newProductDrafts } from '$lib/server/drafts'
 
 /** @type {import('./$types').PageServerLoad} */
 export const load = ({ cookies }) => publicRead(async () => {
   const deleted = cookies.get('kalatu_deleted') === '1'
   if (deleted) cookies.delete('kalatu_deleted', { path: '/admin' })
   const db = database(true)
-  const [products, storefront] = await Promise.all([listProducts(db), loadStorefront(db)])
-  return { deleted, products, catalog: { title: storefront.catalogHeading, intro: storefront.catalogIntro } }
+  const [live, storefront, draft] = await Promise.all([listProducts(db), loadStorefront(db), loadDraft(db, 'catalog')])
+  const { drafted, fresh } = await newProductDrafts(db, new Set(live.map((product) => product.id)))
+  let products = live.map((product) => ({ ...product, drafted: drafted.has(product.id) }))
+  const state = draft ? draftJson(draft.form, 'draft') : null
+  if (Array.isArray(state)) {
+    // The catalog draft keeps its order and switches; products added since then go at the end.
+    const byId = new Map(products.map((product) => [product.id, product]))
+    const ordered = state.flatMap((/** @type {{ id?: string, published?: unknown, highlight?: unknown }} */ item) => {
+      const product = item?.id ? byId.get(item.id) : null
+      if (!product) return []
+      byId.delete(product.id)
+      return [{ ...product, published: item.published === true, highlight: item.highlight === true }]
+    })
+    products = [...ordered, ...byId.values()]
+  }
+  return { deleted, products, newDrafts: fresh, savedAt: draft?.savedAt ?? null, catalog: { title: storefront.catalogHeading, intro: storefront.catalogIntro } }
 })
 
 /** @type {import('./$types').Actions} */
@@ -29,5 +44,6 @@ export const actions = {
       }
     }
     await saveOrder(db, 'products', draft.map(({ id }) => id), saved)
+    await deleteDraft(db, 'catalog')
   }),
 }

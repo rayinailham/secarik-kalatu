@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { error, isHttpError, json } from '@sveltejs/kit'
 import { storefrontImages } from '$lib/data/storefront'
-import { getProduct, uuid } from '$lib/server/admin-data'
+import { uuid } from '$lib/server/admin-data'
 import { checked, database } from '$lib/server/db'
 import { photoPaths, signTicket, storeFiles } from '$lib/server/upload'
 
@@ -27,7 +27,8 @@ export async function POST({ request, url }) {
       ticket: signTicket(ticket),
       uploads: await Promise.all(paths.map(async (path) => checked(await bucket.createSignedUploadUrl(path)).signedUrl)),
     })
-    const expiry = Date.now() + 2 * 60 * 60 * 1000
+    // Drafts can wait for days before they are published.
+    const expiry = Date.now() + 60 * 24 * 60 * 60 * 1000
     if (validKind(data?.kind)) {
       const { kind, dimensions } = data
       if (!Array.isArray(dimensions) || dimensions.length !== storefrontImages[kind].length ||
@@ -37,14 +38,13 @@ export async function POST({ request, url }) {
       const ticket = { kind, dimensions, id: randomUUID(), expiry }
       return await sign(storeFiles(ticket).map(({ path }) => path), ticket)
     }
-    // A variant may be new and unsaved: its id is checked when the ticket is claimed.
+    // The product or variant may exist only in a draft: ids are checked when the ticket is claimed.
     const { product, variant = null, width, height } = data ?? {}
     if (typeof product !== 'string' || !uuid.test(product) ||
       (variant !== null && (typeof variant !== 'string' || !uuid.test(variant))) ||
       ![width, height].every((value) => Number.isInteger(value) && value > 0 && value <= 1600)) {
       error(400, 'Ukuran foto atau produk tidak valid.')
     }
-    await getProduct(db, product)
     const ticket = { product, variant, width, height, id: randomUUID(), expiry }
     return await sign(photoPaths(ticket), ticket)
   } catch (cause) {

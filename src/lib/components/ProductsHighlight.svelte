@@ -3,8 +3,8 @@ import Price from './Price.svelte'
 import ProductPhoto from './ProductPhoto.svelte'
 import { onMount } from 'svelte'
 import { gsap } from 'gsap'
-/** @type {{ title: string, products: Awaited<ReturnType<typeof import('../server/public-data').loadProducts>> }} */
-const { products, title } = $props()
+/** @type {{ title: string, intro?: string, products: Awaited<ReturnType<typeof import('../server/public-data').loadProducts>> }} */
+const { products, title, intro = '' } = $props()
 import { motionQuery, useScrollMotion } from '../motion/useScrollMotion'
 
 /** @type {HTMLHeadingElement} */
@@ -104,6 +104,7 @@ useScrollMotion((reveal) => {
 
 <section class="highlights shell" id="highlights" aria-labelledby="products-heading">
   <h2 id="products-heading" bind:this={heading}>{title}</h2>
+  {#if intro}<p class="highlights__intro">{intro}</p>{/if}
   <div class="highlights__carousel">
     <button type="button" class="highlights__arrow" aria-label="Produk sebelumnya" aria-controls="highlights-track" disabled={!canScroll} onclick={(event) => move(-1, event)}>‹</button>
     <ul id="highlights-track" bind:this={track} class="highlights__track" aria-label="Pilihan produk">
@@ -125,6 +126,7 @@ useScrollMotion((reveal) => {
 .card-price { display: block; margin-top: 5px; font-size: 17px; }
 .highlights { padding-block: clamp(80px, 10vw, 144px) 40px; }
 h2 { margin: 0 0 clamp(32px, 5vw, 64px); text-align: center; }
+.highlights__intro { max-width: 54ch; text-align: center; margin: -24px auto 40px; }
 .highlights__carousel { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: clamp(4px, 2vw, 28px); }
 .highlights__track { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 48px) / 3); column-gap: 24px; list-style: none; margin: 0; padding: 6px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 6px; scrollbar-width: none; }
 .highlights__track::-webkit-scrollbar { display: none; }

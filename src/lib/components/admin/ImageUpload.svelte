@@ -1,11 +1,13 @@
 <script>
-// Picks photos and prepares them (crop, resize, WebP). They are uploaded when the page is saved.
+// Picks photos and prepares them (crop, resize, WebP), then hands them to `onpick`, which uploads them to the draft.
 import { storefrontImages } from '$lib/data/storefront'
 import { cropView } from '$lib/crop'
+import { useAdmin } from './context'
 
-/** @type {{ kind?: keyof typeof storefrontImages, multiple?: boolean, label: string, disabled?: boolean, onpick: (staged: import('./staged').Staged) => void }} */
+/** @type {{ kind?: keyof typeof storefrontImages, multiple?: boolean, label: string, disabled?: boolean, onpick: (staged: import('./staged').Staged) => Promise<void> }} */
 const { kind, multiple = false, label, disabled = false, onpick } = $props()
 const uid = $props.id()
+const admin = useAdmin()
 let busy = $state(false)
 let progress = $state('')
 let failure = $state('')
@@ -121,7 +123,8 @@ async function prepare(file) {
       const source = picked === 'full' ? img : picked
       images = [await resize(source, 1600), await resize(source, 480)]
     }
-    onpick({ images, url: URL.createObjectURL(images[0].blob), name: file.name })
+    progress = `Mengunggah ${file.name}…`
+    await onpick({ images, url: URL.createObjectURL(images[0].blob), name: file.name })
     return true
   } finally {
     if ('close' in img) img.close()
@@ -133,6 +136,8 @@ async function selected(files) {
   if (!files.length || busy) return
   busy = true
   failure = ''
+  // leaving the page now would lose the photo
+  admin.dirty(picker, true)
   try {
     for (const [index, file] of files.entries()) {
       progress = `Menyiapkan ${file.name} (${index + 1}/${files.length})…`
@@ -147,6 +152,7 @@ async function selected(files) {
     picker.value = ''
     progress = ''
     busy = false
+    admin.dirty(picker, false)
   }
 }
 </script>

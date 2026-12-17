@@ -1,0 +1,180 @@
+<script>
+// One admin page as a draft. Every change is saved to the database a moment after typing stops (the web does
+// not change); Publikasikan runs the page's save action, which also removes the draft; Hapus draf throws it away.
+import { enhance } from '$app/forms'
+import { beforeNavigate } from '$app/navigation'
+import { onMount, tick, untrack } from 'svelte'
+import { useAdmin } from './context'
+
+/** @typedef {import('./context').Feedback} Feedback */
+/**
+ * @type {{ id: string, draftKey: string, source: string, action?: string, form?: Feedback | null, savedAt?: string | null,
+ *   message?: string, pending?: boolean, ondiscard?: () => Promise<unknown> | void,
+ *   children: import('svelte').Snippet<[boolean, string | undefined, string | undefined]> }}
+ */
+let { id, draftKey, source, action = '?/save', form, savedAt = null, message, pending = $bindable(false), ondiscard, children } = $props()
+const admin = useAdmin()
+const errorId = `${untrack(() => id)}-error`
+/** @type {HTMLFormElement} */
+let element
+let saved = ''
+let timer = 0
+/** @type {Promise<unknown>} */
+let inflight = Promise.resolve()
+let settling = true
+let status = $state('')
+let draftAt = $state(untrack(() => savedAt))
+$effect(() => { draftAt = savedAt })
+/** cleared when the draft changes again, so an old publish error does not stick */
+let shown = $state(/** @type {Feedback | null | undefined} */ (null))
+$effect(() => { shown = form })
+const feedback = $derived(shown?.source === source ? shown : null)
+
+// the form can be gone already (Hapus draf on a new product leaves the page)
+const snapshot = () => element ? JSON.stringify([...new FormData(element)].filter(([, value]) => typeof value === 'string')) : saved
+
+onMount(() => {
+  tick().then(() => {
+    saved = snapshot()
+    settling = false
+  })
+})
+
+function changed() {
+  if (settling || pending || snapshot() === saved) return
+  shown = null
+  clearTimeout(timer)
+  timer = window.setTimeout(persist, 1200)
+}
+
+/** @param {boolean} [leaving] keepalive request when the page is closing */
+function persist(leaving = false) {
+  clearTimeout(timer)
+  timer = 0
+  const body = snapshot()
+  if (body === saved) return inflight
+  status = 'saving'
+  inflight = inflight.then(async () => {
+    try {
+      const response = await fetch('/admin/api/draft', {
+        method: 'POST', keepalive: leaving, headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ key: draftKey, entries: JSON.parse(body) }),
+      })
+      const result = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(result.message)
+      saved = body
+      draftAt = result.savedAt
+      status = ''
+    } catch {
+      status = 'error'
+      if (!leaving) timer = window.setTimeout(persist, 5000)
+    }
+  })
+  return inflight
+}
+
+async function discard() {
+  if (!window.confirm('Hapus draf? Semua perubahan yang belum dipublikasikan hilang.')) return
+  settling = true
+  clearTimeout(timer)
+  timer = 0
+  pending = true
+  try {
+    await inflight
+    const response = await fetch('/admin/api/draft', {
+      method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ key: draftKey, discard: true }),
+    })
+    if (!response.ok) throw new Error()
+    draftAt = null
+    status = ''
+    await ondiscard?.()
+  } catch {
+    status = 'error'
+  } finally {
+    pending = false
+    await tick()
+    saved = snapshot()
+    settling = false
+  }
+}
+
+const time = (/** @type {string} */ value) => new Date(value).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+
+beforeNavigate(({ willUnload }) => { if (timer) persist(willUnload) })
+</script>
+
+<svelte:window onpagehide={() => { if (timer) persist(true) }} onkeydown={(event) => {
+  // Ctrl+S saves the draft now; publishing stays a deliberate click.
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+    event.preventDefault()
+    persist()
+  }
+}} />
+
+<form
+  bind:this={element}
+  method="POST"
+  {action}
+  {id}
+  class="admin-form"
+  aria-busy={pending}
+  oninput={changed}
+  use:enhance={async ({ cancel }) => {
+    if (pending) {
+      cancel()
+      return
+    }
+    pending = true
+    settling = true
+    clearTimeout(timer)
+    timer = 0
+    await inflight
+    return async ({ result, update }) => {
+      const published = result.type === 'success' || result.type === 'redirect'
+      try {
+        if (result.type === 'success') admin.saved()
+        await update({ reset: false })
+        if (result.type === 'failure' && 'field' in (result.data ?? {})) {
+          pending = false
+          await tick()
+          const invalid = element.elements.namedItem(String(result.data?.field))
+          if (invalid instanceof HTMLElement) invalid.focus()
+        }
+      } finally {
+        pending = false
+        await tick()
+        if (published) {
+          draftAt = null
+          saved = snapshot()
+        }
+        settling = false
+      }
+    }
+  }}
+>
+  <input type="hidden" name="source" value={source} />
+  <fieldset disabled={pending}>
+    {@render children(pending, feedback?.field, feedback?.message ? errorId : undefined)}
+  </fieldset>
+</form>
+
+{#if draftAt || status || pending || feedback?.message}
+  <div class="admin-save floating" role="region" aria-label="Draf">
+    <span id={errorId} class:field-error={Boolean(feedback?.message || status === 'error')} role={feedback?.message ? 'alert' : 'status'}>
+      {#if feedback?.message}{feedback.message}
+      {:else if message}{message}
+      {:else if status === 'saving'}Menyimpan draf…
+      {:else if status === 'error'}Draf belum tersimpan, dicoba lagi…
+      {:else if draftAt}Draf tersimpan {time(draftAt)} · belum tampil di web{/if}
+    </span>
+    <div class="admin-actions">
+      <button type="button" class="admin-button" disabled={pending || !draftAt} onclick={discard}>Hapus draf</button>
+      <button type="submit" form={id} class="admin-button primary" disabled={pending}>Publikasikan{#if pending}<span class="admin-spinner" aria-hidden="true"></span>{/if}</button>
+    </div>
+  </div>
+{/if}
+
+<style>
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+</style>

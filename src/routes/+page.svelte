@@ -55,7 +55,7 @@ onMount(() => {
 {/if}
 <HeroSection settings={data.settings} {store} />
 {#if store.showHighlights && data.products.some((product) => product.highlight)}
-  <ProductsHighlight title={store.productsHeading} products={data.products.filter((product) => product.highlight)} />
+  <ProductsHighlight title={store.productsHeading} intro={store.productsIntro} products={data.products.filter((product) => product.highlight)} />
 {/if}
 <CatalogGrid products={data.products} title={store.catalogHeading} intro={store.catalogIntro} />
 {#if data.faq.length}<FaqAccordion entries={data.faq} title={store.faqHeading} />{/if}

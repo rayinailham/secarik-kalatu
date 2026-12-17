@@ -1,9 +1,9 @@
 <script>
 // Storefront copy edited on a drawing of the home page: every text sits where the web shows it.
-// Texts, highlight switches and new photos wait in the browser until Simpan.
+// Texts, carousel switches and new photos are a draft, saved automatically, shown on the web after Publikasikan.
+import { invalidateAll } from '$app/navigation'
 import { untrack } from 'svelte'
-import AdminForm from '$lib/components/admin/AdminForm.svelte'
-import EditorSave from '$lib/components/admin/EditorSave.svelte'
+import DraftForm from '$lib/components/admin/DraftForm.svelte'
 import ImageUpload from '$lib/components/admin/ImageUpload.svelte'
 import Switch from '$lib/components/admin/Switch.svelte'
 import { touch } from '$lib/components/admin/context'
@@ -18,24 +18,24 @@ const { data, form } = $props()
 const store = $derived(data.storefront)
 let revision = $state(0)
 let savingCopy = $state(false)
-/** @type {typeof form} */
-let dismissed = $state(null)
 /** @type {import('$lib/components/admin/context').Feedback | null} */
-const feedback = $derived(form !== dismissed && form?.source === 'storefront' && 'message' in form ? form : null)
+const feedback = $derived(form?.source === 'storefront' && 'message' in form ? form : null)
 /** @type {boolean | null} */
 let highlightsDraft = $state(null)
 const showHighlights = $derived(highlightsDraft ?? store.showHighlights)
 const FORM = 'storefront-copy'
 const startHighlights = () => Object.fromEntries(data.products.map((product) => [product.id, product.highlight]))
 let highlights = $state(untrack(startHighlights))
-/** new photos by kind, uploaded on Simpan @type {Partial<Record<'hero' | 'footer' | 'og', import('$lib/components/admin/staged').Staged>>} */
-let images = $state({})
-const draftJson = $derived(JSON.stringify([highlights, Object.keys(images)]))
+/** photos uploaded into the draft, by kind @type {Record<string, { ticket: string, url: string | null, width: number, height: number }>} */
+let images = $state(untrack(() => ({ ...data.images })))
+const highlightsJson = $derived(JSON.stringify(highlights))
+const imagesJson = $derived(JSON.stringify(Object.fromEntries(Object.entries(images).map(([kind, image]) => [kind, image.ticket]))))
 $effect(() => {
-  draftJson
+  highlightsJson
+  imagesJson
   touch(FORM)
 })
-let progress = $state('')
+let uploading = $state(0)
 const published = $derived(data.products.filter((product) => product.published))
 const highlighted = $derived(published.some((product) => highlights[product.id]))
 /** @type {Record<string, { label: string, max: number, optional: boolean }>} */
@@ -44,55 +44,35 @@ const fields = Object.fromEntries(storefrontSections.flatMap((section) => sectio
 /** @param {string} key */
 const attrs = (key) => ({
   name: key, form: 'storefront-copy', disabled: savingCopy, maxlength: fields[key].max, required: !fields[key].optional,
-  'aria-invalid': feedback?.field === key, 'aria-describedby': feedback?.field === key ? 'storefront-error' : undefined,
+  'aria-invalid': feedback?.field === key, 'aria-describedby': feedback?.field === key ? `${FORM}-error` : undefined,
 })
 /** @param {string} key */
 const value = (key) => String(store[/** @type {keyof typeof store} */ (key)] ?? '')
 /** @param {string} key */
 const hint = (key) => fields[key].optional ? `+ ${fields[key].label.toLowerCase()} (opsional)` : fields[key].label
 
-function clearDraft() {
-  for (const picked of Object.values(images)) URL.revokeObjectURL(picked.url)
-  images = {}
-  highlights = startHighlights()
-  touch(FORM)
-}
 let seen = untrack(() => data)
 $effect.pre(() => {
   if (data !== seen) {
     seen = data
-    untrack(clearDraft)
+    untrack(() => {
+      highlightsDraft = null
+      highlights = startHighlights()
+      images = { ...data.images }
+      revision++
+    })
   }
 })
 
-function cancel() {
-  dismissed = form
-  highlightsDraft = null
-  revision++
-  clearDraft()
-}
-
 /** @param {'hero' | 'footer' | 'og'} kind @param {import('$lib/components/admin/staged').Staged} picked */
-function stage(kind, picked) {
-  if (images[kind]) URL.revokeObjectURL(images[kind].url)
-  images[kind] = picked
-}
-
-/** Uploads the new photos; their tickets go with the texts. @param {FormData} formData */
-async function sendPhotos(formData) {
-  const entries = Object.entries(images)
-  /** @type {Record<string, string>} */
-  const tickets = {}
+async function stage(kind, picked) {
+  uploading++
   try {
-    for (const [index, [kind, picked]] of entries.entries()) {
-      progress = `Mengunggah foto ${index + 1} dari ${entries.length}…`
-      tickets[kind] = await upload(picked, { kind })
-    }
+    const ticket = await upload(picked, { kind })
+    images[kind] = { ticket, url: picked.url, width: picked.images[0].width, height: picked.images[0].height }
   } finally {
-    progress = ''
+    uploading--
   }
-  formData.set('images', JSON.stringify(tickets))
-  formData.set('highlights', JSON.stringify(highlights))
 }
 </script>
 
@@ -114,33 +94,28 @@ async function sendPhotos(formData) {
   </div>
 {/snippet}
 
-<svelte:window onkeydown={(event) => {
-  if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return
-  const editor = document.getElementById('storefront-copy')
-  if (!(editor instanceof HTMLFormElement)) return
-  event.preventDefault()
-  editor.requestSubmit()
-}} />
 
 <div class="live-bar">
   <h1>Tampilan toko</h1>
   <a class="admin-text" href="/" target="_blank" rel="noopener">Lihat toko ↗</a>
 </div>
-<p class="live-hint muted">Beranda web, bagian demi bagian. Klik teks bergaris putus-putus untuk mengubahnya, lalu Simpan. Foto diganti lewat tombol di pojok foto. Semua perubahan baru dikirim saat Simpan.</p>
+<p class="live-hint muted">Beranda web, bagian demi bagian. Klik teks bergaris putus-putus untuk mengubahnya, foto diganti lewat tombol di pojok foto. Semua perubahan tersimpan otomatis sebagai draf, baru tampil di web setelah <strong>Publikasikan</strong>.</p>
+
+<DraftForm id={FORM} draftKey="storefront" source="storefront" {form} savedAt={data.savedAt} bind:pending={savingCopy}
+  message={uploading ? 'Mengunggah foto ke draf…' : undefined} ondiscard={invalidateAll}>
+  {#snippet children()}
+    <input type="hidden" name="highlights" value={highlightsJson} />
+    <input type="hidden" name="images" value={imagesJson} />
+  {/snippet}
+</DraftForm>
 
 {#key revision}
-  <AdminForm id={FORM} action="?/save" source="storefront" errorId="storefront-error" bind:pending={savingCopy} form={form === dismissed ? null : form} track before={sendPhotos}>
-    {#snippet children(pending, _field, _feedback, dirty)}
-      <input type="hidden" name="draft" value={draftJson} />
-      <EditorSave {pending} {dirty} message={progress || feedback?.message} oncancel={cancel} />
-    {/snippet}
-  </AdminForm>
 
   <div class="live-parts">
     <section aria-labelledby="part-hero">
       {@render part('hero', 'Hero', '/#hero')}
       <div class="live-page live-hero">
-        {#if images.hero}<img class="live-hero-photo" src={images.hero.url} width={images.hero.images[0].width} height={images.hero.images[0].height} alt="" />
+        {#if images.hero}<img class="live-hero-photo" src={images.hero.url ?? undefined} width={images.hero.width} height={images.hero.height} alt="" />
         {:else if store.hero.src}<img class="live-hero-photo" src={store.hero.src} srcset={store.hero.srcset} sizes="(min-width: 1024px) 70vw, 100vw" width={store.hero.width} height={store.hero.height} alt="" />{/if}
         <div class="live-hero-veil" aria-hidden="true"></div>
         <div class="live-hero-top">
@@ -158,25 +133,26 @@ async function sendPhotos(formData) {
     </section>
 
     <section aria-labelledby="part-highlights">
-      {@render part('highlights', 'Sorotan', showHighlights && highlighted ? '/#highlights' : '')}
+      {@render part('highlights', 'Carousel', showHighlights && highlighted ? '/#highlights' : '')}
       <div class="live-page live-block" class:is-off={!showHighlights}>
         <div class="live-block-tools">
           <label class="live-check"><input type="checkbox" name="showHighlights" form="storefront-copy" disabled={savingCopy} checked={showHighlights}
-            onchange={(event) => { highlightsDraft = event.currentTarget.checked; track(event) }} /> Tampilkan carousel sorotan</label>
+            onchange={(event) => { highlightsDraft = event.currentTarget.checked; track(event) }} /> Tampilkan section carousel</label>
           <a class="admin-text" href="/admin/products">Atur urutan di Katalog</a>
         </div>
         <p class="live-heading">{@render line('productsHeading')}</p>
-        {#if !showHighlights}<p class="live-note">Carousel disembunyikan dari web.</p>
-        {:else if !highlighted}<p class="live-note">Belum ada produk tampil yang masuk sorotan, jadi carousel tidak muncul di web.</p>{/if}
+        <div class="live-intro">{@render para('productsIntro')}</div>
+        {#if !showHighlights}<p class="live-note">Section carousel disembunyikan dari web.</p>
+        {:else if !highlighted}<p class="live-note">Belum ada produk tampil yang dinyalakan, jadi carousel tidak muncul di web.</p>{/if}
         <ul class="live-strip">
           {#each data.products as product (product.id)}
             <li class:is-dim={!highlights[product.id] || !product.published}>
               <span class="live-strip-photo">
                 <ProductPhoto src={product.thumb} alt="" />
-                {#if !product.published}<span class="live-flag">Disembunyikan</span>{:else if !highlights[product.id]}<span class="live-flag">Tidak disorot</span>{/if}
+                {#if !product.published}<span class="live-flag">Disembunyikan</span>{:else if !highlights[product.id]}<span class="live-flag">Tidak masuk carousel</span>{/if}
               </span>
               <span class="live-strip-caption">{product.name} {product.type}</span>
-              <span class="live-switch">Sorotan <Switch bind:checked={highlights[product.id]} label={`Sorot ${product.name}`} disabled={savingCopy} /></span>
+              <span class="live-switch">Tampilkan <Switch bind:checked={highlights[product.id]} label={`Tampilkan ${product.name} di carousel`} disabled={savingCopy} /></span>
             </li>
           {/each}
         </ul>
@@ -223,7 +199,7 @@ async function sendPhotos(formData) {
           <p class="live-note">Nomor, email, dan tautan media sosial diubah di <a class="admin-text" href="/admin/settings">Pengaturan</a>.</p>
         </div>
         <div class="live-footer-photo">
-          {#if images.footer}<img src={images.footer.url} width={images.footer.images[0].width} height={images.footer.images[0].height} alt="" />
+          {#if images.footer}<img src={images.footer.url ?? undefined} width={images.footer.width} height={images.footer.height} alt="" />
           {:else if store.footer.src}<img src={store.footer.src} width={store.footer.width} height={store.footer.height} alt="" loading="lazy" />{/if}
           <div class="live-photo-tool"><ImageUpload kind="footer" label={images.footer ? 'Ganti lagi' : 'Ganti foto'} disabled={savingCopy} onpick={(picked) => stage('footer', picked)} /></div>
         </div>
@@ -244,7 +220,7 @@ async function sendPhotos(formData) {
           <p class="live-seo-label">Saat link dibagikan di WhatsApp dan media sosial</p>
           <div class="live-share">
             <div class="live-share-photo">
-              {#if images.og}<img src={images.og.url} width={images.og.images[0].width} height={images.og.images[0].height} alt="" />
+              {#if images.og}<img src={images.og.url ?? undefined} width={images.og.width} height={images.og.height} alt="" />
               {:else if store.og.src}<img src={store.og.src} width={store.og.width} height={store.og.height} alt="" loading="lazy" />{/if}
               <div class="live-photo-tool"><ImageUpload kind="og" label={images.og ? 'Ganti lagi' : 'Ganti gambar'} disabled={savingCopy} onpick={(picked) => stage('og', picked)} /></div>
             </div>

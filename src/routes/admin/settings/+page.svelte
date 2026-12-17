@@ -1,8 +1,8 @@
 <script>
 // Contact settings shown where buyers meet them: the WhatsApp order chat and the contact links on the web.
 import { untrack } from 'svelte'
-import AdminForm from '$lib/components/admin/AdminForm.svelte'
-import EditorSave from '$lib/components/admin/EditorSave.svelte'
+import { invalidateAll } from '$app/navigation'
+import DraftForm from '$lib/components/admin/DraftForm.svelte'
 import { grow } from '$lib/components/admin/grow'
 import SocialLinks from '$lib/components/SocialLinks.svelte'
 import { orderMessage, whatsappLink } from '$lib/contact'
@@ -10,33 +10,27 @@ import { orderMessage, whatsappLink } from '$lib/contact'
 const { data, form } = $props()
 let draft = $state(untrack(() => ({ ...data.settings })))
 let revision = $state(0)
-/** @type {typeof form} */
-let dismissed = $state(null)
 const valid = $derived(/^[1-9]\d{6,14}$/.test(draft.whatsapp))
 const preview = $derived(orderMessage(draft.wa_template, 'Porta Book Pouch', 'Mata'))
-const feedback = $derived(form !== dismissed && form?.source === 'settings' && 'message' in form ? form.message : undefined)
 
-function cancel() {
-  dismissed = form
-  draft = { ...data.settings }
-  revision++
-}
+let seen = untrack(() => data)
+$effect.pre(() => {
+  if (data !== seen) {
+    seen = data
+    untrack(() => {
+      draft = { ...data.settings }
+      revision++
+    })
+  }
+})
 </script>
 
-<svelte:window onkeydown={(event) => {
-  if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return
-  const editor = document.getElementById('settings-form')
-  if (!(editor instanceof HTMLFormElement)) return
-  event.preventDefault()
-  editor.requestSubmit()
-}} />
-
 <div class="live-bar"><h1>Pengaturan</h1></div>
-<p class="live-hint muted">Kontak toko, tampil seperti yang dilihat pembeli. Klik teks bergaris putus-putus untuk mengubahnya, lalu Simpan.</p>
+<p class="live-hint muted">Kontak toko, tampil seperti yang dilihat pembeli. Klik teks bergaris putus-putus untuk mengubahnya, perubahan tersimpan otomatis sebagai draf dan baru dipakai di web setelah <strong>Publikasikan</strong>.</p>
 
-{#key revision}
-  <AdminForm id="settings-form" source="settings" form={form === dismissed ? null : form} track>
-    {#snippet children(pending, field, describedby, dirty)}
+<DraftForm id="settings-form" draftKey="settings" source="settings" {form} savedAt={data.savedAt} ondiscard={invalidateAll}>
+  {#snippet children(pending, field, describedby)}
+  {#key revision}
       {@const invalid = (/** @type {string} */ key) => ({ 'aria-invalid': field === key, 'aria-describedby': field === key ? describedby : undefined })}
       <div class="live-settings">
         <section class="live-part" aria-labelledby="wa-heading">
@@ -84,10 +78,9 @@ function cancel() {
           <p class="live-note">Dipakai di hero, footer, tombol pesan produk, dan tautan kontak di FAQ.</p>
         </section>
       </div>
-      <EditorSave {pending} {dirty} message={feedback} oncancel={cancel} />
-    {/snippet}
-  </AdminForm>
-{/key}
+  {/key}
+  {/snippet}
+</DraftForm>
 
 <style>
 .live-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; align-items: start; }

@@ -41,7 +41,7 @@ setContext(adminContext, {
 
 beforeNavigate(({ from, to, cancel, willUnload }) => {
   if (!unsaved.size || (!willUnload && from?.url.pathname === to?.url.pathname)) return
-  if (willUnload || !window.confirm('Perubahan belum disimpan. Tinggalkan halaman?')) cancel()
+  if (willUnload || !window.confirm('Foto masih diunggah. Tinggalkan halaman?')) cancel()
 })
 
 onDestroy(() => clearTimeout(timer))

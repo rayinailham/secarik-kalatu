@@ -1,4 +1,4 @@
-// Photos picked in the admin wait in the browser and go to storage when the page is saved.
+// Photos picked in the admin go to storage right away; the draft keeps their ticket until it is published.
 
 /** @typedef {{ blob: Blob, width: number, height: number }} Image */
 /** @typedef {{ images: Image[], url: string, name: string }} Staged */
@@ -29,7 +29,7 @@ function put(url, blob) {
 }
 
 /**
- * Uploads one staged photo and returns the ticket the save action claims.
+ * Uploads one picked photo and returns the ticket the publish action claims.
  * @param {Staged} staged @param {{ product: string, variant?: string } | { kind: string }} target
  */
 export async function upload(staged, target) {

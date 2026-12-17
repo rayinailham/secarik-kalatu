@@ -3,7 +3,7 @@ export const storefrontDefaults = {
   lede: 'upcycling leftover fabrics into your next little treasure',
   pillar1: 'slow-made', pillar2: 'upcycled', pillar3: 'less-waste',
   heroAlt: 'Tumpukan kain sisa produksi berwarna krem, hijau, dan abu-abu',
-  productsHeading: 'Products', catalogHeading: 'Catalog', faqHeading: 'FAQs', catalogIntro: '',
+  productsHeading: 'Products', productsIntro: '', catalogHeading: 'Catalog', faqHeading: 'FAQs', catalogIntro: '',
   showHighlights: true,
   footerEyebrow: 'Ikuti perjalanan kami',
   newsletter: 'Kirim email untuk ikut menerima kabar tentang rilisan terbatas dan catatan studio.',
@@ -24,7 +24,7 @@ export const storefrontSections = [
     ['heroAlt', 'Teks alternatif foto hero', 200],
   ] },
   { id: 'catalog', title: 'Judul bagian', fields: [
-    ['productsHeading', 'Judul carousel', 60], ['catalogHeading', 'Judul katalog', 60],
+    ['productsHeading', 'Judul carousel', 60], ['productsIntro', 'Pengantar carousel', 260, true], ['catalogHeading', 'Judul katalog', 60],
     ['faqHeading', 'Judul FAQ (pembaca layar)', 60], ['catalogIntro', 'Pengantar katalog', 260, true],
   ] },
   { id: 'highlights', title: 'Sorotan', fields: [] },

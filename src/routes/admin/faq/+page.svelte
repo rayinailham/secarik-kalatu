@@ -1,15 +1,16 @@
 <script>
-// The FAQ as the web shows it. Edits, new questions, removals and order wait in the browser until Simpan.
+// The FAQ as the web shows it. Edits, new questions, removals and order are a draft, saved automatically,
+// shown on the web after Publikasikan.
+import { invalidateAll } from '$app/navigation'
 import { tick, untrack } from 'svelte'
-import AdminForm from '$lib/components/admin/AdminForm.svelte'
-import EditorSave from '$lib/components/admin/EditorSave.svelte'
+import DraftForm from '$lib/components/admin/DraftForm.svelte'
 import LiveFaqItem from '$lib/components/admin/LiveFaqItem.svelte'
 import { touch } from '$lib/components/admin/context'
 /** @type {{ data: import('./$types').PageData, form: import('./$types').ActionData }} */
 const { data, form } = $props()
 const FORM = 'faq-edit'
 /** @typedef {{ id: string | null, key: string, title: string, body: string }} Entry */
-const start = () => data.entries.map(({ id, title, body }) => /** @type {Entry} */ ({ id, key: id, title, body }))
+const start = () => data.entries.map(({ id, title, body }) => /** @type {Entry} */ ({ id, key: id ?? crypto.randomUUID(), title, body }))
 let entries = $state(untrack(start))
 const json = $derived(JSON.stringify(entries.map(({ id, title, body }) => ({ id, title, body }))))
 $effect(() => {
@@ -18,13 +19,8 @@ $effect(() => {
 })
 let saving = $state(false)
 let revision = $state(0)
-/** @type {typeof form} */
-let dismissed = $state(null)
-const message = $derived(form !== dismissed && form?.source === 'faq' && 'message' in form ? form.message : undefined)
-
 function reset() {
   entries = start()
-  dismissed = form
   revision++
   touch(FORM)
 }
@@ -53,16 +49,15 @@ function move(index, offset) {
 
 <div class="live-bar">
   <h1>FAQ</h1>
-  {#if data.entries.length}<a class="admin-text" href="/#faq" target="_blank" rel="noopener">Lihat di web ↗</a>{/if}
+  {#if data.live}<a class="admin-text" href="/#faq" target="_blank" rel="noopener">Lihat di web ↗</a>{/if}
 </div>
-<p class="live-hint muted">Tampil seperti FAQ di web. Klik pertanyaan atau jawaban untuk mengubahnya; tombol di kanan untuk menggeser dan menghapus. Semua perubahan baru dikirim saat Simpan.</p>
+<p class="live-hint muted">Tampil seperti FAQ di web. Klik pertanyaan atau jawaban untuk mengubahnya; tombol di kanan untuk menggeser dan menghapus. Semua perubahan tersimpan otomatis sebagai draf, baru tampil di web setelah <strong>Publikasikan</strong>.</p>
 
-<AdminForm id={FORM} action="?/save" source="faq" form={form === dismissed ? null : form} track bind:pending={saving}>
-  {#snippet children(pending, _field, _feedback, dirty)}
+<DraftForm id={FORM} draftKey="faq" source="faq" {form} savedAt={data.savedAt} bind:pending={saving} ondiscard={invalidateAll}>
+  {#snippet children()}
     <input type="hidden" name="draft" value={json} />
-    <EditorSave {pending} {dirty} {message} oncancel={reset} />
   {/snippet}
-</AdminForm>
+</DraftForm>
 
 <section class="live-page live-faq-page" aria-label="Daftar FAQ">
   {#if !entries.length}<p class="live-note">Belum ada pertanyaan. Bagian FAQ tidak tampil di web sampai ada satu.</p>{/if}

@@ -3,18 +3,19 @@
 import { tick, untrack } from 'svelte'
 import { grow } from './grow'
 import { slugify } from '$lib/slug'
+import { rupiah } from '$lib/price'
 
-/** @type {{ product: { name: string, type: string, slug: string, desc_id: string, bullets: string[], sizes: string[], price_text?: string | null, price_old_text?: string | null }, field?: string, feedback?: string, pending: boolean }} */
-const { product, field, feedback, pending } = $props()
+/** @type {{ product: { name: string, type: string, slug: string, desc_id: string, bullets: string[], sizes: string[], price_text?: string | null, price_old_text?: string | null }, fresh?: boolean, field?: string, feedback?: string, pending: boolean }} */
+const { product, fresh, field, feedback, pending } = $props()
 let nextId = 0
 let name = $state(untrack(() => product.name))
 let type = $state(untrack(() => product.type))
 let price = $state(untrack(() => product.price_text ?? ''))
 let priceOld = $state(untrack(() => product.price_old_text ?? ''))
 let slug = $state(untrack(() => product.slug))
-// A new product (no slug yet) gets its address from name + type until the slug is typed by hand.
-const isNew = untrack(() => !product.slug)
-let slugTyped = !isNew
+// A new product gets its address from name + type until the slug is typed by hand.
+const isNew = untrack(() => fresh ?? !product.slug)
+let slugTyped = untrack(() => !isNew || (Boolean(product.slug) && product.slug !== slugify(`${product.name} ${product.type}`)))
 $effect(() => { if (!slugTyped) slug = slugify(`${name} ${type}`) })
 let bullets = $state(untrack(() => product.bullets.map((value) => ({ id: nextId++, value }))))
 /** @type {HTMLUListElement | undefined} */
@@ -28,6 +29,13 @@ const invalid = (/** @type {string} */ key) => ({ 'aria-invalid': field === key,
 /** @param {Element | null | undefined} element */
 function changed(element) {
   element?.closest('form')?.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+/** A price written as rupiah on blur counts as an edit too. @param {Event} event */
+async function settle(event) {
+  const input = /** @type {Element} */ (event.currentTarget)
+  await tick()
+  changed(input)
 }
 
 /** @param {number} index @param {number} offset */
@@ -64,9 +72,9 @@ async function removeBullet(index) {
 {#if 'price_text' in product}
   <p id="price" class="live-price admin-section">
     {#if 'price_old_text' in product}
-      <span class="live-price-old"><span class="live-grow"><input use:grow size="1" name="price_old_text" bind:value={priceOld} maxlength="40" placeholder="+ harga coret" aria-label="Harga coret (harga sebelum diskon), opsional" {...invalid('price_old_text')} /></span></span>
+      <span class="live-price-old"><span class="live-grow"><input use:grow size="1" name="price_old_text" bind:value={priceOld} onblur={(event) => { priceOld = rupiah(priceOld); settle(event) }} maxlength="40" placeholder="+ harga coret" aria-label="Harga coret (harga sebelum diskon), opsional" {...invalid('price_old_text')} /></span></span>
     {/if}
-    <span class="live-grow"><input use:grow size="1" name="price_text" bind:value={price} maxlength="40" placeholder="+ harga (opsional)" aria-label="Harga, opsional" {...invalid('price_text')} /></span>
+    <span class="live-grow"><input use:grow size="1" name="price_text" bind:value={price} onblur={(event) => { price = rupiah(price); settle(event) }} maxlength="40" placeholder="+ harga (opsional)" aria-label="Harga, opsional" {...invalid('price_text')} /></span>
     {#if priceOld && !price}<small class="live-note">Harga coret tampil kalau harga juga diisi.</small>{/if}
   </p>
 {/if}

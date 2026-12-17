@@ -1,10 +1,20 @@
 import { mutation } from '$lib/server/admin-data'
-import { checked } from '$lib/server/db'
+import { checked, database } from '$lib/server/db'
 import { loadFaq, publicRead } from '$lib/server/public-data'
 import { faqList, readJson } from '$lib/admin-draft'
+import { deleteDraft, draftJson, loadDraft } from '$lib/server/drafts'
 
 /** @type {import('./$types').PageServerLoad} */
-export const load = async () => ({ entries: await publicRead(loadFaq) })
+export const load = () => publicRead(async () => {
+  const [live, draft] = await Promise.all([loadFaq(), loadDraft(database(true), 'faq')])
+  const state = draft ? draftJson(draft.form, 'draft') : null
+  const entries = Array.isArray(state)
+    ? state.filter((item) => item && typeof item === 'object').map((item) => ({
+      id: typeof item.id === 'string' ? item.id : null, title: String(item.title ?? ''), body: String(item.body ?? ''),
+    }))
+    : live.map(({ id, title, body }) => ({ id, title, body }))
+  return { entries, live: live.length, savedAt: draft?.savedAt ?? null }
+})
 
 /** @type {import('./$types').Actions} */
 export const actions = {
@@ -25,5 +35,6 @@ export const actions = {
         checked(await db.from('faq').update({ title, body, sort }).eq('id', row.id).select('id').single())
       }
     }
+    await deleteDraft(db, 'faq')
   }),
 }
