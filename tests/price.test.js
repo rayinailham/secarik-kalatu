@@ -11,3 +11,13 @@ test('amounts become rupiah, other text stays', () => {
   assert.equal(rupiah(''), '')
   assert.equal(rupiah('Hubungi kami'), 'Hubungi kami')
 })
+
+test('struck price must be higher than the price', async () => {
+  const { lowest, oldPriceTooLow } = await import('../src/lib/price.js')
+  assert.equal(lowest('Rp69.000 - Rp89.000'), 69000)
+  assert.equal(lowest('Hubungi kami'), null)
+  assert.equal(oldPriceTooLow('Rp85.000', 'Rp100.000'), false)
+  assert.equal(oldPriceTooLow('Rp85.000', 'Rp85.000'), true)
+  assert.equal(oldPriceTooLow('Rp69.000 - Rp89.000', 'Rp60.000 - Rp95.000'), true)
+  assert.equal(oldPriceTooLow('', 'Rp100.000'), false)
+})

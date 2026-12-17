@@ -3,7 +3,7 @@
 import { tick, untrack } from 'svelte'
 import { grow } from './grow'
 import { slugify } from '$lib/slug'
-import { rupiah } from '$lib/price'
+import { oldPriceTooLow, rupiah } from '$lib/price'
 
 /** @type {{ product: { name: string, type: string, slug: string, desc_id: string, bullets: string[], sizes: string[], price_text?: string | null, price_old_text?: string | null }, fresh?: boolean, field?: string, feedback?: string, pending: boolean }} */
 const { product, fresh, field, feedback, pending } = $props()
@@ -75,7 +75,8 @@ async function removeBullet(index) {
       <span class="live-price-old"><span class="live-grow"><input use:grow size="1" name="price_old_text" bind:value={priceOld} onblur={(event) => { priceOld = rupiah(priceOld); settle(event) }} maxlength="40" placeholder="+ harga coret" aria-label="Harga coret (harga sebelum diskon), opsional" {...invalid('price_old_text')} /></span></span>
     {/if}
     <span class="live-grow"><input use:grow size="1" name="price_text" bind:value={price} onblur={(event) => { price = rupiah(price); settle(event) }} maxlength="40" placeholder="+ harga (opsional)" aria-label="Harga, opsional" {...invalid('price_text')} /></span>
-    {#if priceOld && !price}<small class="live-note">Harga coret tampil kalau harga juga diisi.</small>{/if}
+    {#if priceOld && !price}<small class="live-note">Harga coret tampil kalau harga juga diisi.</small>
+    {:else if oldPriceTooLow(price, priceOld)}<small class="live-note field-error">Harga coret (harga sebelum diskon) harus lebih tinggi dari harga.</small>{/if}
   </p>
 {/if}
 {#if bullets.length}

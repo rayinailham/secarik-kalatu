@@ -9,3 +9,15 @@ export function rupiah(text) {
     return digits ? `Rp${digits.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.')}` : match
   })
 }
+
+/** Lowest amount in a price ("Rp69.000 - Rp89.000" → 69000), or null without one. @param {string | null | undefined} text */
+export function lowest(text) {
+  const amounts = rupiah(text ?? '').match(/(?<=Rp)[\d.]+/g)?.map((amount) => Number(amount.replace(/\./g, ''))) ?? []
+  return amounts.length ? Math.min(...amounts) : null
+}
+
+/** The struck price is the price before the discount, so it must be higher. @param {string | null | undefined} price @param {string | null | undefined} old */
+export const oldPriceTooLow = (price, old) => {
+  const now = lowest(price), before = lowest(old)
+  return now !== null && before !== null && before <= now
+}

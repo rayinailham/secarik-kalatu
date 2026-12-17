@@ -6,6 +6,7 @@ import { publicRead } from '$lib/server/public-data'
 import { checkFiles, photoPaths, photoTicket, readTicket } from '$lib/server/upload'
 import { DraftError, photoList, readJson, variantList } from '$lib/admin-draft'
 import { parseChart } from '$lib/size-chart'
+import { oldPriceTooLow } from '$lib/price'
 
 /** @param {import('$lib/server/admin-data').DB} db @param {string} id */
 async function liveProduct(db, id) {
@@ -96,6 +97,7 @@ export const actions = {
     const fields = productFields(data)
     const price = { price_text: field(data, 'price_text', 'Harga', 40, true) || null }
     const old = { price_old_text: field(data, 'price_old_text', 'Harga coret', 40, true) || null }
+    if (oldPriceTooLow(price.price_text, old.price_old_text)) throw new FieldError('price_old_text', 'Harga coret harus lebih tinggi dari harga.')
     const draft = readJson(data.get('draft'), 'draft')
     if (typeof draft?.published !== 'boolean' || typeof draft.highlight !== 'boolean') throw new DraftError('draft', 'Perubahan tidak terbaca. Muat ulang halaman lalu ulangi.')
     const photos = photoList(draft.photos).map((photo) => ({ ...photo, upload: photo.ticket ? photoTicket(photo.ticket, id, null) : null }))

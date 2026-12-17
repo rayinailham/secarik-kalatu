@@ -158,7 +158,8 @@ html:has(.admin-drawer[open]) { overflow: hidden; }
 .live-grow::after { content: attr(data-value) ' '; visibility: hidden; white-space: pre; grid-area: 1 / 1; padding: 0 4px; border: 1px solid transparent; overflow: hidden; }
 .live-grow.block::after { white-space: pre-wrap; overflow-wrap: anywhere; }
 .live-grow > :is(input, textarea) { grid-area: 1 / 1; min-width: 2ch; overflow: hidden; }
-.live-price { margin: -14px 0 16px; }
+/* fields have frames here, so the price needs more room than on the web before the bullets */
+.admin .live-price { margin: -8px 0 28px; }
 .live-price-old { margin-inline-end: .3em; color: var(--ink-soft); }
 .live-price-old input:not(:placeholder-shown) { text-decoration: line-through; text-decoration-thickness: 1px; }
 .live-price .live-note { display: block; }
