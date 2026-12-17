@@ -1,6 +1,7 @@
 <script>
 import { whatsappLink } from '../contact'
 import { useScrollMotion } from '../motion/useScrollMotion'
+import Price from './Price.svelte'
 import ProductPhoto from './ProductPhoto.svelte'
 import VariantPreview from './VariantPreview.svelte'
 
@@ -14,13 +15,8 @@ let selectedVariant = $state(null)
 let animatePreview = $state(false)
 /** @type {HTMLUListElement | undefined} */
 let variants = $state()
-const sizeChart = $derived.by(() => {
-  const chart = product.sizeChart
-  if (chart?.rows.length && chart.rows.every((row) =>
-    [row.size, row.product, row.bookFit].every((value) => value != null && String(value).trim() !== ''),
-  )) return chart
-  return null
-})
+// Half-filled charts stay off the web until every cell has a value.
+const sizeChart = $derived(product.sizeChart?.rows.length && product.sizeChart.rows.every((row) => row.every((cell) => cell.trim())) ? product.sizeChart : null)
 
 /** @param {number} direction */
 function movePhoto(direction) {
@@ -50,7 +46,7 @@ useScrollMotion((reveal) => {
     </div>
     <div class="product__copy">
       <h1 id="product-heading" tabindex="-1">{title}</h1>
-      {#if product.priceText}<p class="product__price">{product.priceText}</p>{/if}
+      {#if product.priceText}<p class="product__price"><Price now={product.priceText} old={product.priceOldText} /></p>{/if}
       {#if product.bullets.length}
         <ul lang="en">
           {#each product.bullets as bullet}
@@ -67,19 +63,18 @@ useScrollMotion((reveal) => {
     <details class="product__section" open>
       <summary><span aria-hidden="true">›</span> Size Chart</summary>
       <div class="product__table">
-        <table>
+        <table style={`--cols: ${sizeChart.columns.length}`}>
           <caption class="visually-hidden">Size Chart {title}</caption>
           <thead>
             <tr>
-              <th scope="col">Size</th>
-              {#each sizeChart.columns as column (column)}
+              {#each sizeChart.columns as column, index (index)}
                 <th scope="col">{column}</th>
               {/each}
             </tr>
           </thead>
           <tbody>
-            {#each sizeChart.rows as row (row.id)}
-              <tr><th scope="row">{row.size}</th><td>{row.product}</td><td>{row.bookFit}</td></tr>
+            {#each sizeChart.rows as row, index (index)}
+              <tr><th scope="row">{row[0]}</th>{#each row.slice(1) as cell, at (at)}<td>{cell}</td>{/each}</tr>
             {/each}
           </tbody>
         </table>
@@ -147,7 +142,8 @@ details[open] > summary > span { transform: rotate(90deg); }
 .product__empty { margin-top: 20px; }
 .product__contact { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 20px; border: 1px solid var(--ink); }
 .product__table { overflow-x: auto; margin-top: 24px; }
-table { width: 100%; border-collapse: collapse; text-align: center; }
+/* equal columns; scrolls sideways on phones once they get narrower than 96px */
+table { width: 100%; min-width: calc(var(--cols) * 96px); table-layout: fixed; border-collapse: collapse; text-align: center; }
 th, td { padding: 16px; border: 1px solid var(--line); font-weight: 400; }
 th { background: var(--bg-soft); }
 a, button, summary { transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out); }

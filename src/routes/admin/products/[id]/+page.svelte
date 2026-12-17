@@ -3,6 +3,7 @@ import { onMount, tick } from 'svelte'
 import AdminForm from '$lib/components/admin/AdminForm.svelte'
 import EditorSave from '$lib/components/admin/EditorSave.svelte'
 import ImageUpload from '$lib/components/admin/ImageUpload.svelte'
+import LiveChart from '$lib/components/admin/LiveChart.svelte'
 import LiveCopy from '$lib/components/admin/LiveCopy.svelte'
 import MoveButtons from '$lib/components/admin/MoveButtons.svelte'
 import ProductSwitch from '$lib/components/admin/ProductSwitch.svelte'
@@ -13,7 +14,7 @@ import { grow } from '$lib/components/admin/grow'
 
 /** @type {{ data: import('./$types').PageData, form: import('./$types').ActionData }} */
 const { data, form } = $props()
-const { product, photos, variants, chart } = $derived(data)
+const { product, photos, variants } = $derived(data)
 const admin = useAdmin()
 const statuses = { available: 'Tersedia', booked: 'Dibooking', sold: 'Terjual' }
 let revision = $state(0)
@@ -29,7 +30,6 @@ let dragging = $state('')
 let dropTarget = $state('')
 let dropId = $state('')
 let dropBusy = $state(false)
-const chartComplete = $derived(chart.length > 0 && chart.every((row) => [row.size, row.product_size, row.book_fit].every((value) => value != null && String(value).trim() !== '')))
 
 /** @param {number} direction */
 function showPhoto(direction) {
@@ -99,7 +99,7 @@ onMount(() => {
     {@render remove('?/delete', product.id, `Hapus produk ${product.name} beserta semua foto, varian, dan ukuran?`, 'Hapus produk')}
   </div>
 </div>
-<p class="live-hint muted">Halaman ini tampil seperti di web. Klik teks untuk mengubah, tombol di bawah foto dan varian untuk menambah, menggeser, atau menghapus.{#if !product.published} Produk ini sedang disembunyikan dari web.{/if}</p>
+<p class="live-hint muted">Halaman ini tampil seperti di web. Klik teks untuk mengubah, tombol di bawah foto dan varian untuk menambah, menggeser, atau menghapus.{#if !product.published}{' '}Produk ini sedang disembunyikan dari web.{/if}</p>
 
 <article class="live-page live-product">
   <div class="live-overview">
@@ -168,46 +168,23 @@ onMount(() => {
 
   <section id="size-chart" class="live-section admin-section" aria-labelledby="size-heading">
     <h2 id="size-heading" class="live-summary"><span aria-hidden="true">›</span> Size Chart</h2>
-    {#if !chartComplete}<p class="live-note">{chart.length ? 'Tabel tampil di web setelah semua kolom terisi.' : 'Belum ada size chart. Bagian ini tidak tampil di web.'}</p>{/if}
-    <div class="live-chart" role="group" aria-label="Size chart">
-      <div class="live-chart-head" aria-hidden="true"><span><b>Size</b><b>Product Size (up to)</b><b>Book Fit</b></span></div>
-      {#snippet chartCells(row, field, feedback)}
-        <input name="size" defaultValue={row?.size ?? ''} maxlength="16" required placeholder="Size" aria-label="Size" aria-invalid={field === 'size'} aria-describedby={field === 'size' ? feedback : undefined} />
-        <input name="product_size" defaultValue={row?.product_size ?? ''} inputmode="decimal" maxlength="16" placeholder="–" aria-label="Product size" aria-invalid={field === 'product_size'} aria-describedby={field === 'product_size' ? feedback : undefined} />
-        <input name="book_fit" defaultValue={row?.book_fit ?? ''} inputmode="decimal" maxlength="16" placeholder="–" aria-label="Book fit" aria-invalid={field === 'book_fit'} aria-describedby={field === 'book_fit' ? feedback : undefined} />
-      {/snippet}
-      {#each chart as row, index (row.id)}
-        <div class="live-chart-row">
-          <AdminForm action="?/chartSave" source={`chart-${row.id}`} {form} track>
-            {#snippet children(pending, field, feedback, dirty)}
-              <input type="hidden" name="id" value={row.id} />
-              <div class="live-cells">
-                {@render chartCells(row, field, feedback)}
-                <span class="live-cell-save">{#if dirty || pending}<SaveButton {pending} />{/if}</span>
-              </div>
-            {/snippet}
-          </AdminForm>
-          <div class="admin-actions live-chart-tools">
-            <MoveButtons action="?/chartMove" id={row.id} title={`ukuran ${row.size}`} {index} count={chart.length} {form} />
-            {@render remove('?/chartDelete', row.id, `Hapus ukuran ${row.size}?`, `Hapus ukuran ${row.size}`, true)}
-          </div>
-        </div>
-      {/each}
-      <div class="live-chart-row is-new">
-        <AdminForm action="?/chartAdd" source="chart-new" {form} track reset>
-          {#snippet children(pending, field, feedback)}
-            <div class="live-cells">
-              {@render chartCells(null, field, feedback)}
-              <span class="live-cell-save"><button class="admin-button" type="submit" disabled={pending}>+ Tambah ukuran</button></span>
-            </div>
-          {/snippet}
-        </AdminForm>
-      </div>
-    </div>
+    {#if !product.size_chart?.rows?.length}<p class="live-note">Belum ada size chart. Bagian ini tidak tampil di web.</p>
+    {:else if !product.size_chart.rows.every((/** @type {string[]} */ row) => row.every((cell) => cell.trim()))}<p class="live-note">Tabel tampil di web setelah semua sel terisi.</p>{/if}
+    <p class="live-note">Klik judul kolom atau sel untuk mengubah. Isi bebas: angka, huruf, “20 x 15 cm”, atau harga.</p>
+    <LiveChart chart={product.size_chart ?? null} {form} />
   </section>
 
   <section id="variants" class="live-section admin-section" aria-labelledby="variants-heading">
-    <h2 id="variants-heading" class="live-summary"><span aria-hidden="true">›</span> Available Pieces</h2>
+    <div class="live-section-head">
+      <h2 id="variants-heading" class="live-summary"><span aria-hidden="true">›</span> Available Pieces</h2>
+      {#if variants.length > 1}
+        <AdminForm action="?/variantSort" source="variant-sort" {form}>
+          {#snippet children(pending)}
+            <button class="admin-button" type="submit" disabled={pending}>Urutkan menurut size{#if pending}<span class="admin-spinner" aria-hidden="true"></span>{/if}</button>
+          {/snippet}
+        </AdminForm>
+      {/if}
+    </div>
     {#if !variants.length}<p class="live-note">Belum ada varian. Di web tampil “Varian segera hadir”.</p>{/if}
     <ul class="live-variants">
       {#each variants as variant, index (variant.id)}
@@ -277,19 +254,8 @@ onMount(() => {
 .live-thumbs button[aria-pressed=true] { opacity: 1; outline: 2px solid var(--admin-ink); }
 .live-thumbs img { width: 100%; height: 100%; object-fit: cover; }
 .live-thumbs li.drop-target button { outline: 2px dashed var(--admin-copper); }
-.live-chart { margin-top: 20px; display: grid; }
-.live-chart-head, .live-chart-row { display: grid; grid-template-columns: minmax(0, 1fr) 170px; align-items: center; }
-.live-chart-head > span:first-child, .live-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 88px; align-items: stretch; }
-.live-chart-head b { padding: 14px; background: var(--bg-soft); border: 1px solid var(--line); margin: 0 0 0 -1px; font-weight: 400; text-align: center; }
-.live-chart .live-cells > input { padding: 14px 8px; text-align: center; border-radius: 0; border: 1px solid var(--line); margin: -1px 0 0 -1px; }
-.live-chart .live-cells > input:first-of-type { background: var(--bg-soft); }
-.live-cell-save, .live-chart-tools { padding-inline: 8px; font: 14px var(--admin-font); }
-.live-chart-tools { flex-wrap: nowrap; }
-.live-chart .live-chart-row :global(.admin-button) { min-height: 36px; min-width: 36px; padding: 4px 9px; }
-.live-chart .is-new { margin-top: 10px; grid-template-columns: 1fr; }
-.live-chart .is-new .live-cells { grid-template-columns: repeat(3, minmax(0, 1fr)) 88px 170px; }
-.live-chart .is-new .live-cell-save { grid-column: span 2; }
-.live-chart .is-new .live-cells > input { border-style: dashed; background: #fff; margin: 0 0 0 -1px; }
+.live-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.live-section-head :global(.admin-button) { font: 14px var(--admin-font); }
 .live-variants { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 32px 20px; padding: 0; margin: 26px 0 0; }
 .live-variant { display: grid; align-content: start; gap: 8px; }
 .live-variant > :global(:is(img, .photo-pending)) { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: var(--bg-soft); }
@@ -310,11 +276,5 @@ onMount(() => {
 @media (max-width: 760px) {
   .live-gallery { max-width: 480px; width: 100%; margin-inline: auto; }
   .live-variants { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 14px; }
-  .live-chart-head { display: none; }
-  .live-chart-row { grid-template-columns: 1fr; gap: 6px; padding-block: 10px; border-bottom: 1px solid var(--line); }
-  .live-cells, .live-chart .is-new .live-cells { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .live-cell-save, .live-chart .is-new .live-cell-save { grid-column: 1 / -1; padding: 6px 0 0; }
-  .live-cell-save:empty { display: none; }
-  .live-chart-tools { padding: 0; }
 }
 </style>

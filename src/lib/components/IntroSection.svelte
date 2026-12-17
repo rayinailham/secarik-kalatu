@@ -86,7 +86,8 @@ onMount(() => {
     const N = items.length
     // o starts at 0.01, not 0: opacity-0 layers are never rastered, so each card (esp. the hero)
     // used to be decoded and uploaded the first frame it faded in — a 50-80 ms stall mid-intro.
-    const st = items.map(() => ({ o: 0.01, s: 0.01, c: 0 }))
+    // s starts at 0.92: cards fade in with a slight settle instead of growing from a dot (owner: subtler intro).
+    const st = items.map(() => ({ o: 0.01, s: 0.92, c: 0 }))
     const ring = { angle: 0, ramp: 0 }
 
     /** @param {number} i */
@@ -102,10 +103,10 @@ onMount(() => {
 
     gsap.set(items, { width: W, height: H })
 
-    // ring spins; ramp multiplies speed (gionatan: 0.5°/frame, ×7.3 at full ramp)
+    // ring spins; ramp multiplies speed (gionatan: 0.5°/frame, ×7.3 at full ramp; here ×2.6 for a calmer spin)
     let stacked = false
     spin = (_t, dt) => {
-      ring.angle += 0.5 * (1 + 6.3 * ring.ramp) * (dt / 16.667)
+      ring.angle += 0.5 * (1 + 1.6 * ring.ramp) * (dt / 16.667)
       if (!stacked) for (let i = 0; i < N; i++) place(i)
     }
     gsap.ticker.add(spin)
@@ -151,7 +152,7 @@ onMount(() => {
       tl.to(ui, { autoAlpha: 1, duration: 0.6 }, 0)
 
       // 2. spin up
-      tl.to(ring, { ramp: 1, duration: 1, ease: 'power2.in' }, 1.3)
+      tl.to(ring, { ramp: 1, duration: 1, ease: 'sine.inOut' }, 1.3)
 
       // 3. collapse to centre, staggered; hero card ends on top
       st.forEach((s, i) => {
@@ -174,13 +175,13 @@ onMount(() => {
       tl.to(heroEl, {
         width: mobile ? '65vw' : '45vw',
         height: mobile ? '65vw' : '25vw',
-        duration: 0.8,
-        ease: 'power4.inOut',
+        duration: 0.9,
+        ease: 'power3.inOut',
       }, '+=0.15')
       tl.addLabel('bleed', '+=0.2')
       tl.to(
         heroEl,
-        { width: '100vw', height: '100dvh', duration: 0.8, ease: 'power4.inOut' },
+        { width: '100vw', height: '100dvh', duration: 0.9, ease: 'power3.inOut' },
         'bleed',
       )
       // hero copy rises together with the bleed (HeroSection listens)
@@ -188,10 +189,10 @@ onMount(() => {
         window.__introBleed = true
         window.dispatchEvent(new Event('intro-bleed'))
       }, 'bleed+=0.2')
-      tl.to(others, { autoAlpha: 0, duration: 0.5, ease: 'power2.in' }, '<')
-      tl.to(ui, { autoAlpha: 0, duration: 0.5, ease: 'power2.in' }, '<')
+      tl.to(others, { autoAlpha: 0, duration: 0.5, ease: 'power2.out' }, '<')
+      tl.to(ui, { autoAlpha: 0, duration: 0.5, ease: 'power2.out' }, '<')
       // fade in the hero's light veil so the swap to <HeroSection> is invisible
-      tl.to(veil, { opacity: 1, duration: 0.8, ease: 'power4.inOut' }, '<')
+      tl.to(veil, { opacity: 1, duration: 0.9, ease: 'power3.inOut' }, '<')
       tl.add(finish)
     }, el)
   }

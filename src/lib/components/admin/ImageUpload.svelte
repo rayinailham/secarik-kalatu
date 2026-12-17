@@ -2,10 +2,12 @@
 import { storefrontImages } from '$lib/data/storefront'
 import { invalidateAll } from '$app/navigation'
 import { useAdmin } from './context'
+import { cropView } from '$lib/crop'
 
 /** @type {{ product?: string, variant?: string, kind?: keyof typeof storefrontImages, label: string }} */
 const { product, variant, kind, label } = $props()
 const admin = useAdmin()
+const uid = $props.id()
 let busy = $state(false)
 let progress = $state('')
 let failure = $state('')
@@ -13,8 +15,59 @@ let filename = $state('')
 let dragOver = $state(false)
 /** @type {HTMLInputElement} */
 let picker
+/** @type {HTMLDialogElement} */
+let cropper
+/** @type {{ url: string, img: ImageBitmap | HTMLImageElement, name: string, resolve: (value: HTMLCanvasElement | 'full' | null) => void } | null} */
+let crop = $state(null)
+let zoom = $state(1)
+let panX = $state(0)
+let panY = $state(0)
+let frameWidth = $state(300)
+const frameHeight = $derived(frameWidth * 4 / 3)
+const view = $derived(crop ? cropView(crop.img.width, crop.img.height, frameWidth, frameHeight, zoom, panX, panY) : null)
+/** @type {{ id: number, x: number, y: number, panX: number, panY: number } | null} */
+let drag = null
 
-/** @param {ImageBitmap | HTMLImageElement} source @param {number} max @param {boolean} [exact] @param {number} [cropHeight] */
+/** Photos for the catalog are cropped to the web's 3:4 frame first. Resolves null when the file is skipped.
+ * @param {File} file @param {ImageBitmap | HTMLImageElement} img @returns {Promise<HTMLCanvasElement | 'full' | null>} */
+function askCrop(file, img) {
+  zoom = 1
+  panX = panY = 0
+  return new Promise((resolve) => {
+    crop = { url: URL.createObjectURL(file), img, name: file.name, resolve }
+    cropper.showModal()
+  })
+}
+
+/** @param {HTMLCanvasElement | 'full' | null} value */
+function closeCrop(value) {
+  if (!crop) return
+  const { url, resolve } = crop
+  crop = null
+  if (cropper.open) cropper.close()
+  URL.revokeObjectURL(url)
+  resolve(value)
+}
+
+function applyCrop() {
+  if (!crop || !view) return
+  const fit = Math.min(1, 2400 / view.sh)
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(view.sw * fit))
+  canvas.height = Math.max(1, Math.round(view.sh * fit))
+  canvas.getContext('2d')?.drawImage(crop.img, view.sx, view.sy, view.sw, view.sh, 0, 0, canvas.width, canvas.height)
+  closeCrop(canvas)
+}
+
+/** @param {number} dx @param {number} dy */
+function pan(dx, dy) {
+  if (!view) return
+  const next = cropView(crop?.img.width ?? 1, crop?.img.height ?? 1, frameWidth, frameHeight, zoom, view.x + dx, view.y + dy)
+  panX = next.x
+  panY = next.y
+}
+
+/** @param {ImageBitmap | HTMLImageElement | HTMLCanvasElement} source @param {number} max @param {boolean} [exact] @param {number} [cropHeight] */
 async function resize(source, max, exact = false, cropHeight = 0) {
   const scale = exact ? max / source.width : Math.min(1, max / Math.max(source.width, source.height))
   const canvas = document.createElement('canvas')
@@ -84,14 +137,21 @@ function send(url, blob, index, total) {
   })
 }
 
-/** @param {File} file */
+/** @param {File} file @returns {Promise<boolean>} false when the owner skipped the file in the crop step */
 async function upload(file) {
   const img = await decode(file)
   let images
   try {
-    images = kind
-      ? await Promise.all(storefrontImages[kind].map((width) => resize(img, width, true, kind === 'og' ? 630 : 0)))
-      : [await resize(img, 1600), await resize(img, 480)]
+    if (kind) {
+      images = await Promise.all(storefrontImages[kind].map((width) => resize(img, width, true, kind === 'og' ? 630 : 0)))
+    } else {
+      progress = `Atur potongan ${file.name}…`
+      const picked = await askCrop(file, img)
+      if (!picked) return false
+      progress = `Menyiapkan ${file.name}…`
+      const source = picked === 'full' ? img : picked
+      images = [await resize(source, 1600), await resize(source, 480)]
+    }
   } finally {
     if ('close' in img) img.close()
   }
@@ -106,6 +166,7 @@ async function upload(file) {
     const result = await requestUpload({ step: 'cancel', ticket }).catch(() => null)
     if (!result?.saved) throw cause
   }
+  return true
 }
 
 /** @param {File[]} files */
@@ -120,8 +181,7 @@ async function selected(files) {
       filename = file.name
       progress = `Menyiapkan ${filename} (${index + 1}/${files.length})…`
       try {
-        await upload(file)
-        saved++
+        if (await upload(file)) saved++
       } catch (cause) {
         const message = cause instanceof Error ? cause.message : 'Unggahan gagal.'
         failure = [failure, `${file.name}: ${message}`].filter(Boolean).join('\n')
@@ -163,7 +223,44 @@ async function selected(files) {
   <div role="status">{progress}{#if busy} <span class="admin-spinner" aria-hidden="true"></span>{/if}</div>
   {#if failure}<p class="field-error upload-error" role="alert">{failure}</p>{/if}
 </div>
+
+<dialog bind:this={cropper} class="crop-dialog" aria-labelledby={`${uid}-crop`} oncancel={(event) => { event.preventDefault(); closeCrop(null) }}>
+  {#if crop && view}
+    <h2 id={`${uid}-crop`}>Atur foto</h2>
+    <p class="muted">Geser foto untuk memilih bagian yang tampil, besarkan dengan penggeser. Bingkai ini sama dengan foto di web (3:4).</p>
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+    <div class="crop-frame" bind:clientWidth={frameWidth} style={`height: ${frameHeight}px`} tabindex="0" role="application" aria-label={`Potongan ${crop.name}. Panah untuk menggeser, plus dan minus untuk membesarkan.`}
+      onpointerdown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); drag = { id: event.pointerId, x: event.clientX, y: event.clientY, panX: view?.x ?? 0, panY: view?.y ?? 0 } }}
+      onpointermove={(event) => { if (drag?.id === event.pointerId) { panX = drag.panX + event.clientX - drag.x; panY = drag.panY + event.clientY - drag.y } }}
+      onpointerup={() => { drag = null; pan(0, 0) }} onpointercancel={() => { drag = null; pan(0, 0) }}
+      onkeydown={(event) => {
+        const step = event.shiftKey ? 40 : 10
+        const moves = /** @type {Record<string, [number, number]>} */ ({ ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] })
+        if (moves[event.key]) { event.preventDefault(); pan(...moves[event.key]) }
+        else if (event.key === '+' || event.key === '=') { zoom = Math.min(3, zoom + 0.1); pan(0, 0) }
+        else if (event.key === '-') { zoom = Math.max(1, zoom - 0.1); pan(0, 0) }
+      }}>
+      <img src={crop.url} alt="" draggable="false" style={`width: ${crop.img.width * view.scale}px; height: ${crop.img.height * view.scale}px; translate: calc(-50% + ${view.x}px) calc(-50% + ${view.y}px)`} />
+    </div>
+    <label class="crop-zoom">Besarkan <input type="range" min="1" max="3" step="0.01" bind:value={zoom} oninput={() => pan(0, 0)} /></label>
+    <div class="admin-actions">
+      <button type="button" class="admin-button primary" onclick={applyCrop}>Pakai potongan ini</button>
+      <button type="button" class="admin-button" onclick={() => closeCrop('full')}>Tanpa dipotong</button>
+      <button type="button" class="admin-button" onclick={() => closeCrop(null)}>Lewati foto ini</button>
+    </div>
+  {/if}
+</dialog>
 <style>
+.crop-dialog { width: min(420px, calc(100vw - 32px)); padding: 20px; border: 0; border-radius: 12px; box-shadow: 0 20px 60px #25252840; }
+.crop-dialog::backdrop { background: #25252880; }
+.crop-dialog h2 { margin: 0 0 4px; font-size: 18px; }
+.crop-dialog p { margin: 0 0 12px; font-size: 14px; }
+.crop-frame { position: relative; width: 100%; overflow: hidden; background: var(--admin-paper); cursor: grab; touch-action: none; user-select: none; border-radius: 4px; }
+.crop-frame:active { cursor: grabbing; }
+.crop-frame:focus-visible { outline: 2px solid var(--admin-copper); outline-offset: 3px; }
+.crop-frame img { position: absolute; left: 50%; top: 50%; max-width: none; pointer-events: none; }
+.crop-zoom { display: flex; align-items: center; gap: 10px; margin: 12px 0; font-size: 14px; }
+.crop-zoom input { flex: 1; accent-color: var(--admin-copper); }
 .upload-error { white-space: pre-line; }
 .admin-stack { gap: 4px; }
 .upload-picker { justify-items: start; cursor: pointer; }

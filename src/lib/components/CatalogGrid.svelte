@@ -1,4 +1,5 @@
 <script>
+import Price from './Price.svelte'
 import ProductPhoto from './ProductPhoto.svelte'
 /** @type {{ title: string, intro: string, products: Awaited<ReturnType<typeof import('../server/public-data').loadProducts>> }} */
 const { products, title, intro } = $props()
@@ -24,7 +25,7 @@ useScrollMotion((reveal) => {
         <a data-product-card="catalog" href={`/p/${product.slug}`}>
           <ProductPhoto src={product.thumbnails[0]} alt="" />
           <span class="catalog__caption">{product.name} {product.type}</span>
-          {#if product.priceText}<span class="card-price">{product.priceText}</span>{/if}
+          {#if product.priceText}<span class="card-price"><Price now={product.priceText} old={product.priceOldText} /></span>{/if}
         </a>
       </li>
     {/each}

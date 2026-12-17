@@ -65,22 +65,6 @@ export function statusField(data) {
 }
 
 /** @param {FormData} data */
-export function chartFields(data) {
-  /** @param {string} key @param {string} label */
-  function number(key, label) {
-    const value = field(data, key, label, 16, true)
-    if (!value) return null
-    if (!/^\d{1,4}([.,]\d{1,2})?$/.test(value)) throw new FieldError(key, `${label} harus berupa angka 0–9999,99.`)
-    return Number(value.replace(',', '.'))
-  }
-  return {
-    size: field(data, 'size', 'Ukuran', 16),
-    product_size: number('product_size', 'Ukuran produk'),
-    book_fit: number('book_fit', 'Ukuran buku'),
-  }
-}
-
-/** @param {FormData} data */
 export function faqFields(data) {
   return { title: field(data, 'title', 'Pertanyaan', 160), body: field(data, 'body', 'Jawaban', 8000) }
 }
@@ -111,7 +95,7 @@ export function settingsFields(data) {
 
 /** @typedef {ReturnType<typeof database>} DB */
 /** @typedef {{ id: string, sort: number }} Ranked */
-/** @typedef {'products' | 'product_photos' | 'variants' | 'size_chart_rows' | 'faq'} RankedTable */
+/** @typedef {'products' | 'product_photos' | 'variants' | 'faq'} RankedTable */
 
 /** @param {DB} db @param {RankedTable} table @param {string} [product] */
 function ranks(db, table, product) {
@@ -179,15 +163,14 @@ export async function getProduct(db, id) {
 /** @param {DB} db @param {string} id */
 export async function productEditor(db, id) {
   const product = await getProduct(db, id)
-  const [photos, variants, chart] = await Promise.all(
-    ['product_photos', 'variants', 'size_chart_rows'].map(async (table) =>
+  const [photos, variants] = await Promise.all(
+    ['product_photos', 'variants'].map(async (table) =>
       checked(await db.from(table).select('*').eq('product_id', id).order('sort').order('id'))),
   )
   return {
     product,
     photos: photos.map((photo) => ({ ...photo, src: photoUrl(photo.thumb_path ?? photo.path), full: photoUrl(photo.path) })),
     variants: variants.map((variant) => ({ ...variant, src: photoUrl(variant.thumb_path ?? variant.photo_path) })),
-    chart,
   }
 }
 
@@ -225,7 +208,7 @@ export async function listProducts(db) {
     .order('sort', { referencedTable: 'product_photos' }).order('id', { referencedTable: 'product_photos' }))
   return rows.map((row) => ({
     id: row.id, slug: row.slug, name: row.name, type: row.type, published: row.published,
-    highlight: row.highlight, priceText: row.price_text, hasDescription: Boolean(row.desc_id?.trim()),
+    highlight: row.highlight, priceText: row.price_text, priceOldText: row.price_old_text ?? null, hasDescription: Boolean(row.desc_id?.trim()),
     thumb: photoUrl(row.product_photos[0]?.thumb_path ?? row.product_photos[0]?.path),
     available: row.variants.filter((/** @type {{ status: string }} */ variant) => variant.status === 'available').length,
     booked: row.variants.filter((/** @type {{ status: string }} */ variant) => variant.status === 'booked').length,
@@ -241,12 +224,4 @@ export async function toggleProduct(db, data, id) {
     throw new FieldError('field', 'Pilihan tidak valid.')
   }
   checked(await db.from('products').update({ [key]: value === 'true' }).eq('id', id).select('id').single())
-}
-
-/** @param {DB} db */
-export async function hasPrice(db) {
-  const { error: failure } = await db.from('products').select('price_text').limit(0)
-  if (failure?.code === '42703' || failure?.code === 'PGRST204') return false
-  if (failure) throw failure
-  return true
 }

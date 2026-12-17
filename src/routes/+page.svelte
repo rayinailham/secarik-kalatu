@@ -1,7 +1,6 @@
 <script>
-import { onMount, tick } from 'svelte'
+import { onMount } from 'svelte'
 import { navigating } from '$app/state'
-import AdminEntry from '$lib/components/AdminEntry.svelte'
 import IntroSection from '$lib/components/IntroSection.svelte'
 import HeroSection from '$lib/components/HeroSection.svelte'
 import ProductsHighlight from '$lib/components/ProductsHighlight.svelte'
@@ -12,7 +11,6 @@ const { data } = $props()
 const store = $derived(data.storefront)
 const socialImage = $derived(new URL(store.og.src ?? '/og.jpg', 'https://secarik-kalatu.vercel.app/').href)
 let showIntro = $state(false)
-let showAdmin = $state(false)
 
 onMount(() => {
   const redirectLegacyProduct = () => {
@@ -22,14 +20,10 @@ onMount(() => {
   }
 
   const legacy = redirectLegacyProduct()
-  const revealAdmin = () => showAdmin = true
   showIntro = !legacy && !navigating.to && !window.__introDone
-  window.addEventListener('intro-done', revealAdmin)
-  tick().then(() => { if (!legacy && (!showIntro || window.__introDone)) revealAdmin() })
   window.addEventListener('hashchange', redirectLegacyProduct)
   return () => {
     window.removeEventListener('hashchange', redirectLegacyProduct)
-    window.removeEventListener('intro-done', revealAdmin)
   }
 })
 </script>
@@ -60,7 +54,6 @@ onMount(() => {
   <IntroSection hero={store.hero} />
 {/if}
 <HeroSection settings={data.settings} {store} />
-{#if showAdmin}<AdminEntry tone="light" />{/if}
 {#if store.showHighlights && data.products.some((product) => product.highlight)}
   <ProductsHighlight title={store.productsHeading} products={data.products.filter((product) => product.highlight)} />
 {/if}

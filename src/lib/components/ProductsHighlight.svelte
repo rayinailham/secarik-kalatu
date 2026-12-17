@@ -1,4 +1,5 @@
 <script>
+import Price from './Price.svelte'
 import ProductPhoto from './ProductPhoto.svelte'
 import { onMount } from 'svelte'
 import { gsap } from 'gsap'
@@ -111,7 +112,7 @@ useScrollMotion((reveal) => {
           <a class="highlights__card" data-product-card="carousel" href={`/p/${product.slug}`}>
             <ProductPhoto src={product.thumbnails[0]} alt="" />
             <span class="highlights__caption">{product.name} {product.type}</span>
-            {#if product.priceText}<span class="card-price">{product.priceText}</span>{/if}
+            {#if product.priceText}<span class="card-price"><Price now={product.priceText} old={product.priceOldText} /></span>{/if}
           </a>
         </li>
       {/each}

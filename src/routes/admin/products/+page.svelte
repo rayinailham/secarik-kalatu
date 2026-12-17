@@ -3,6 +3,7 @@ import { onMount } from 'svelte'
 import AdminForm from '$lib/components/admin/AdminForm.svelte'
 import MoveButtons from '$lib/components/admin/MoveButtons.svelte'
 import ProductSwitch from '$lib/components/admin/ProductSwitch.svelte'
+import Price from '$lib/components/Price.svelte'
 import ProductPhoto from '$lib/components/ProductPhoto.svelte'
 import { useAdmin } from '$lib/components/admin/context'
 /** @type {{ data: import('./$types').PageData, form: import('./$types').ActionData }} */
@@ -31,7 +32,7 @@ const hidden = $derived(data.products.filter((product) => !product.published).le
             {#if !product.published}<span class="live-flag">Disembunyikan</span>{:else if product.highlight}<span class="live-flag">Sorotan</span>{/if}
           </span>
           <span class="live-caption-line">{product.name} {product.type}</span>
-          {#if product.priceText}<span class="live-price-line">{product.priceText}</span>{/if}
+          {#if product.priceText}<span class="live-price-line"><Price now={product.priceText} old={product.priceOldText} /></span>{/if}
         </a>
         <div class="live-card-tools">
           <a class="admin-button primary" {href}>Ubah</a>

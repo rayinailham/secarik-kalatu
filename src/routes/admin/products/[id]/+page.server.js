@@ -1,10 +1,11 @@
 import { redirect } from '@sveltejs/kit'
 import {
-  chartFields, field, FieldError, getProduct, mutation, nextSort, productEditor, productFields, removePhotos,
+  field, FieldError, getProduct, mutation, nextSort, productEditor, productFields, removePhotos,
   reorder, rowId, statusField, toggleProduct, variantFields,
 } from '$lib/server/admin-data'
 import { checked, database } from '$lib/server/db'
 import { publicRead } from '$lib/server/public-data'
+import { parseChart, sortBySize } from '$lib/size-chart'
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ params, cookies }) {
@@ -27,7 +28,8 @@ export const actions = {
   save: forProduct(async (data, db, id, product) => {
     const fields = productFields(data)
     const price = 'price_text' in product ? { price_text: field(data, 'price_text', 'Harga', 40, true) || null } : {}
-    checked(await db.from('products').update({ ...fields, ...price }).eq('id', id).select('id').single())
+    const old = 'price_old_text' in product ? { price_old_text: field(data, 'price_old_text', 'Harga coret', 40, true) || null } : {}
+    checked(await db.from('products').update({ ...fields, ...price, ...old }).eq('id', id).select('id').single())
   }),
   toggle: forProduct((data, db, id) => toggleProduct(db, data, id)),
   delete: mutation(async (data, db, { params, cookies }) => {
@@ -73,15 +75,16 @@ export const actions = {
     await removePhotos(db, [variant.photo_path, variant.thumb_path])
     checked(await db.from('variants').delete().eq('product_id', id).eq('id', variant.id))
   }),
-  chartAdd: forProduct(async (data, db, id) => {
-    const fields = chartFields(data)
-    checked(await db.from('size_chart_rows').insert({ ...fields, product_id: id, sort: await nextSort(db, 'size_chart_rows', id) }))
-  }),
   chartSave: forProduct(async (data, db, id) => {
-    checked(await db.from('size_chart_rows').update(chartFields(data)).eq('product_id', id).eq('id', rowId(data)).select('id').single())
+    let chart
+    try { chart = parseChart(data.get('chart')) } catch (cause) { throw new FieldError('chart', cause instanceof Error ? cause.message : 'Size chart tidak valid.') }
+    checked(await db.from('products').update({ size_chart: chart }).eq('id', id).select('id').single())
   }),
-  chartMove: forProduct((data, db, id) => reorder(db, 'size_chart_rows', data, id)),
-  chartDelete: forProduct(async (data, db, id) => {
-    checked(await db.from('size_chart_rows').delete().eq('product_id', id).eq('id', rowId(data)).select('id').single())
+  variantSort: forProduct(async (data, db, id, product) => {
+    const rows = checked(await db.from('variants').select('id, sizes').eq('product_id', id))
+    const order = sortBySize(rows, product.sizes ?? [])
+    for (const [index, variant] of order.entries()) {
+      checked(await db.from('variants').update({ sort: (index + 1) * 1024 }).eq('product_id', id).eq('id', variant))
+    }
   }),
 }

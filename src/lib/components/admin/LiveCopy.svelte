@@ -4,12 +4,13 @@ import { tick, untrack } from 'svelte'
 import { grow } from './grow'
 import { slugify } from '$lib/slug'
 
-/** @type {{ product: { name: string, type: string, slug: string, desc_id: string, bullets: string[], sizes: string[], price_text?: string | null }, field?: string, feedback?: string, pending: boolean }} */
+/** @type {{ product: { name: string, type: string, slug: string, desc_id: string, bullets: string[], sizes: string[], price_text?: string | null, price_old_text?: string | null }, field?: string, feedback?: string, pending: boolean }} */
 const { product, field, feedback, pending } = $props()
 let nextId = 0
 let name = $state(untrack(() => product.name))
 let type = $state(untrack(() => product.type))
 let price = $state(untrack(() => product.price_text ?? ''))
+let priceOld = $state(untrack(() => product.price_old_text ?? ''))
 let slug = $state(untrack(() => product.slug))
 // A new product (no slug yet) gets its address from name + type until the slug is typed by hand.
 const isNew = untrack(() => !product.slug)
@@ -62,7 +63,11 @@ async function removeBullet(index) {
 </div>
 {#if 'price_text' in product}
   <p id="price" class="live-price admin-section">
+    {#if 'price_old_text' in product}
+      <span class="live-price-old"><span class="live-grow"><input use:grow size="1" name="price_old_text" bind:value={priceOld} maxlength="40" placeholder="+ harga coret" aria-label="Harga coret (harga sebelum diskon), opsional" {...invalid('price_old_text')} /></span></span>
+    {/if}
     <span class="live-grow"><input use:grow size="1" name="price_text" bind:value={price} maxlength="40" placeholder="+ harga (opsional)" aria-label="Harga, opsional" {...invalid('price_text')} /></span>
+    {#if priceOld && !price}<small class="live-note">Harga coret tampil kalau harga juga diisi.</small>{/if}
   </p>
 {/if}
 {#if bullets.length}

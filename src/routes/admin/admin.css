@@ -159,6 +159,9 @@ html:has(.admin-drawer[open]) { overflow: hidden; }
 .live-grow.block::after { white-space: pre-wrap; overflow-wrap: anywhere; }
 .live-grow > :is(input, textarea) { grid-area: 1 / 1; min-width: 2ch; overflow: hidden; }
 .live-price { margin: -14px 0 16px; }
+.live-price-old { margin-inline-end: .3em; color: var(--ink-soft); }
+.live-price-old input:not(:placeholder-shown) { text-decoration: line-through; text-decoration-thickness: 1px; }
+.live-price .live-note { display: block; }
 .live-bullets { margin: 0; padding-left: 1.15em; }
 .live-bullets li { position: relative; }
 .live-bullets li + li { margin-top: 12px; }

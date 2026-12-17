@@ -4,10 +4,10 @@ import LiveCopy from '$lib/components/admin/LiveCopy.svelte'
 import SaveButton from '$lib/components/admin/SaveButton.svelte'
 import ProductPhoto from '$lib/components/ProductPhoto.svelte'
 
-/** @type {{ data: import('./$types').PageData, form: import('./$types').ActionData }} */
-const { data, form } = $props()
+/** @type {{ form: import('./$types').ActionData }} */
+const { form } = $props()
 let pending = $state(false)
-const blank = $derived({ name: '', type: '', slug: '', desc_id: '', bullets: [], sizes: [], ...(data.priceSupported ? { price_text: '' } : {}) })
+const blank = { name: '', type: '', slug: '', desc_id: '', bullets: [], sizes: [], price_text: '', price_old_text: '' }
 </script>
 
 <svelte:window onkeydown={(event) => {

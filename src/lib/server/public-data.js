@@ -20,15 +20,16 @@ export async function loadSettings(db = database()) {
 /** @param {string} [slug] */
 export async function loadProducts(slug) {
   let query = database().from('products')
-    .select('*, product_photos(id, path, thumb_path, width, height), variants(id, name, sizes, photo_path, thumb_path, status), size_chart_rows(id, size, product_size, book_fit)')
+    .select('*, product_photos(id, path, thumb_path, width, height), variants(id, name, sizes, photo_path, thumb_path, status)')
     .eq('published', true)
     .order('sort').order('id')
-  for (const table of ['product_photos', 'variants', 'size_chart_rows']) {
+  for (const table of ['product_photos', 'variants']) {
     query = query.order('sort', { referencedTable: table }).order('id', { referencedTable: table })
   }
   if (slug !== undefined) query = query.eq('slug', slug)
   return checked(await query).map((row) => ({
     slug: row.slug, name: row.name, type: row.type, descId: row.desc_id, priceText: typeof row.price_text === 'string' ? row.price_text.trim() : '',
+    priceOldText: typeof row.price_old_text === 'string' ? row.price_old_text.trim() : '',
     bullets: /** @type {string[]} */ (row.bullets), sizes: /** @type {string[]} */ (row.sizes),
     highlight: /** @type {boolean} */ (row.highlight),
     photos: row.product_photos.map(({ path }) => photoUrl(path) ?? ''),
@@ -38,10 +39,7 @@ export async function loadProducts(slug) {
       id, name, sizes: /** @type {string[]} */ (sizes), photo: photoUrl(photo_path),
       thumbnail: photoUrl(thumb_path ?? photo_path), status: /** @type {'available' | 'booked' | 'sold'} */ (status),
     })),
-    sizeChart: {
-      columns: ['Product Size (up to)', 'Book Fit'],
-      rows: row.size_chart_rows.map(({ id, size, product_size, book_fit }) => ({ id, size, product: product_size, bookFit: book_fit })),
-    },
+    sizeChart: /** @type {{ columns: string[], rows: string[][] } | null} */ (row.size_chart ?? null),
   }))
 }
 

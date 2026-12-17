@@ -1,5 +1,4 @@
 <script>
-import AdminEntry from '$lib/components/AdminEntry.svelte'
 import ProductDetail from '$lib/components/ProductDetail.svelte'
 
 /** @type {{ data: import('./$types').PageData }} */
@@ -28,7 +27,6 @@ const imageAlt = $derived(product.photos.length ? productName : 'Tumpukan kain s
   <meta name="twitter:image:alt" content={imageAlt} />
 </svelte:head>
 
-<AdminEntry />
 {#key product.slug}
   <ProductDetail {product} settings={data.settings} />
 {/key}
