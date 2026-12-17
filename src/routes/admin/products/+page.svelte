@@ -1,29 +1,68 @@
 <script>
-import { onMount } from 'svelte'
+// The catalog as the web shows it. Order and switches wait in the browser until Simpan.
+import { onMount, untrack } from 'svelte'
 import AdminForm from '$lib/components/admin/AdminForm.svelte'
-import MoveButtons from '$lib/components/admin/MoveButtons.svelte'
-import ProductSwitch from '$lib/components/admin/ProductSwitch.svelte'
+import EditorSave from '$lib/components/admin/EditorSave.svelte'
+import Switch from '$lib/components/admin/Switch.svelte'
 import Price from '$lib/components/Price.svelte'
 import ProductPhoto from '$lib/components/ProductPhoto.svelte'
-import { useAdmin } from '$lib/components/admin/context'
+import { touch, useAdmin } from '$lib/components/admin/context'
 /** @type {{ data: import('./$types').PageData, form: import('./$types').ActionData }} */
 const { data, form } = $props()
 const admin = useAdmin()
+const FORM = 'catalog-edit'
 onMount(() => { if (data.deleted) admin.saved() })
-const hidden = $derived(data.products.filter((product) => !product.published).length)
+const start = () => data.products.map((product) => ({ ...product }))
+let products = $state(untrack(start))
+const json = $derived(JSON.stringify(products.map(({ id, published, highlight }) => ({ id, published, highlight }))))
+$effect(() => {
+  json
+  touch(FORM)
+})
+let saving = $state(false)
+/** @type {typeof form} */
+let dismissed = $state(null)
+const message = $derived(form !== dismissed && form?.source === 'catalog' && 'message' in form ? form.message : undefined)
+const hidden = $derived(products.filter((product) => !product.published).length)
+
+function reset() {
+  products = start()
+  dismissed = form
+  touch(FORM)
+}
+let seen = untrack(() => data)
+$effect.pre(() => {
+  if (data !== seen) {
+    seen = data
+    untrack(reset)
+  }
+})
+
+/** @param {number} index @param {number} offset */
+function move(index, offset) {
+  const [item] = products.splice(index, 1)
+  products.splice(index + offset, 0, item)
+}
 </script>
+
+<AdminForm id={FORM} action="?/save" source="catalog" form={form === dismissed ? null : form} track bind:pending={saving}>
+  {#snippet children(pending, _field, _feedback, dirty)}
+    <input type="hidden" name="draft" value={json} />
+    <EditorSave {pending} {dirty} {message} oncancel={reset} />
+  {/snippet}
+</AdminForm>
 
 <div class="live-bar">
   <h1>Katalog</h1>
   <a class="admin-button primary" href="/admin/products/new">+ Tambah produk</a>
 </div>
-<p class="live-hint muted">Urutan dan tampilan sama seperti katalog di web. {data.products.length} produk{#if hidden}, {hidden} disembunyikan (tampil pudar, tidak muncul di web){/if}. Judul katalog diubah di <a class="admin-text" href="/admin/tampilan">Tampilan toko</a>.</p>
+<p class="live-hint muted">Urutan dan tampilan sama seperti katalog di web, perubahan baru dikirim saat Simpan. {products.length} produk{#if hidden}, {hidden} disembunyikan (tampil pudar, tidak muncul di web){/if}. Judul katalog diubah di <a class="admin-text" href="/admin/tampilan">Tampilan toko</a>.</p>
 
 <section class="live-page live-catalog" aria-labelledby="catalog-heading">
   <h2 id="catalog-heading">{data.catalog.title}</h2>
   {#if data.catalog.intro}<p class="live-intro">{data.catalog.intro}</p>{/if}
   <ul class="live-grid">
-    {#each data.products as product, index (product.id)}
+    {#each products as product, index (product.id)}
       {@const href = `/admin/products/${product.id}`}
       <li class:is-hidden={!product.published}>
         <a class="live-card" {href} aria-label={`Ubah ${product.name} ${product.type}`}>
@@ -36,12 +75,13 @@ const hidden = $derived(data.products.filter((product) => !product.published).le
         </a>
         <div class="live-card-tools">
           <a class="admin-button primary" {href}>Ubah</a>
-          <MoveButtons action="?/move" id={product.id} title={product.name} {index} count={data.products.length} {form} sideways />
-          <span class="live-switch">Tampil <ProductSwitch id={product.id} name={product.name} field="published" value={product.published} {form} /></span>
-          <span class="live-switch">Sorotan <ProductSwitch id={product.id} name={product.name} field="highlight" value={product.highlight} {form} /></span>
+          <button type="button" class="admin-button" disabled={saving || index === 0} aria-label={`Geser ${product.name} ke depan`} onclick={() => move(index, -1)}><span class="admin-symbol" aria-hidden="true">‹</span></button>
+          <button type="button" class="admin-button" disabled={saving || index === products.length - 1} aria-label={`Geser ${product.name} ke belakang`} onclick={() => move(index, 1)}><span class="admin-symbol" aria-hidden="true">›</span></button>
+          <span class="live-switch">Tampil <Switch bind:checked={product.published} label={`Tampilkan ${product.name} di web`} disabled={saving} /></span>
+          <span class="live-switch">Sorotan <Switch bind:checked={product.highlight} label={`Sorot ${product.name}`} disabled={saving} /></span>
           <AdminForm action={`/admin/products/${product.id}?/delete`} source={`delete-${product.id}`} {form} confirm={`Hapus produk ${product.name} beserta semua foto, varian, dan ukuran?`}>
             {#snippet children(pending)}
-              <button class="admin-button danger" type="submit" disabled={pending} aria-label={`Hapus ${product.name}`}>Hapus{#if pending}<span class="admin-spinner" aria-hidden="true"></span>{/if}</button>
+              <button class="admin-button danger" type="submit" disabled={pending || saving} aria-label={`Hapus ${product.name}`}>Hapus{#if pending}<span class="admin-spinner" aria-hidden="true"></span>{/if}</button>
             {/snippet}
           </AdminForm>
         </div>

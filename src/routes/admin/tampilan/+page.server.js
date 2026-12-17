@@ -1,7 +1,9 @@
 import { storefrontDefaults, storefrontSections } from '$lib/data/storefront'
-import { field, listProducts, mutation, rowId, toggleProduct } from '$lib/server/admin-data'
+import { field, FieldError, listProducts, mutation } from '$lib/server/admin-data'
 import { checked, database } from '$lib/server/db'
 import { loadFaq, loadSettings, loadStorefront, publicRead } from '$lib/server/public-data'
+import { claimStoreImage } from '$lib/server/upload'
+import { idList, readJson } from '$lib/admin-draft'
 
 /** @type {import('./$types').PageServerLoad} */
 export const load = () => publicRead(async () => {
@@ -12,7 +14,15 @@ export const load = () => publicRead(async () => {
 
 /** @type {import('./$types').Actions} */
 export const actions = {
+  // Texts, highlight switches and new photos of the home page, saved together.
   save: mutation(async (form, db) => {
+    const highlights = readJson(form.get('highlights') ?? '{}', 'highlights')
+    const images = readJson(form.get('images') ?? '{}', 'images')
+    if (!highlights || typeof highlights !== 'object' || Object.values(highlights).some((value) => typeof value !== 'boolean') ||
+        !images || typeof images !== 'object' || Object.keys(images).some((kind) => !['hero', 'footer', 'og'].includes(kind))) {
+      throw new FieldError('highlights', 'Perubahan tidak terbaca. Muat ulang halaman lalu ulangi.')
+    }
+    idList(Object.keys(highlights), 'highlights')
     /** @type {Record<string, string | boolean>} */
     const changed = Object.fromEntries(storefrontSections.flatMap(({ fields }) => fields).map(([key, label, max, optional]) => [
       key, field(form, key, label, max, optional),
@@ -25,6 +35,10 @@ export const actions = {
     } else {
       checked(await db.from('settings').delete().eq('key', 'storefront'))
     }
+    for (const [kind, ticket] of Object.entries(images)) await claimStoreImage(db, ticket, /** @type {'hero' | 'footer' | 'og'} */ (kind))
+    const saved = checked(await db.from('products').select('id, highlight').in('id', Object.keys(highlights)))
+    for (const { id, highlight } of saved) {
+      if (highlights[id] !== highlight) checked(await db.from('products').update({ highlight: highlights[id] }).eq('id', id).select('id').single())
+    }
   }),
-  toggle: mutation((data, db) => toggleProduct(db, data, rowId(data))),
 }

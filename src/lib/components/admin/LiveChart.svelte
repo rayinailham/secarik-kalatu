@@ -1,16 +1,12 @@
 <script>
 // Size chart edited as the web table: titles and cells typed in place, columns and rows added,
-// moved or removed here, one Simpan for the whole table.
+// moved or removed here. Part of the page draft: saved with the page's Simpan (form `formId`).
 import { tick, untrack } from 'svelte'
-import AdminForm from './AdminForm.svelte'
-import EditorSave from './EditorSave.svelte'
+import { touch } from './context'
 import { chartColumns, chartLimits } from '$lib/size-chart'
 
-/** @type {{ chart: { columns: string[], rows: string[][] } | null, form?: import('./context').Feedback | null }} */
-const { chart, form } = $props()
-let revision = $state(0)
-/** @type {typeof form} */
-let dismissed = $state(null)
+/** @type {{ chart: { columns: string[], rows: string[][] } | null, formId: string, pending?: boolean }} */
+const { chart, formId, pending = false } = $props()
 let nextId = 0
 const start = () => {
   const columns = chart?.columns.length ? [...chart.columns] : [...chartColumns]
@@ -18,18 +14,17 @@ const start = () => {
 }
 let table = $state(untrack(start))
 const json = $derived(JSON.stringify({ columns: table.columns, rows: table.rows.map((row) => row.cells) }))
-const message = $derived(form !== dismissed && form?.source === 'chart' && 'message' in form ? form.message : undefined)
 /** @type {HTMLDivElement | undefined} */
 let grid = $state()
 
-async function changed() {
-  await tick()
-  grid?.closest('form')?.dispatchEvent(new Event('input', { bubbles: true }))
-}
+$effect(() => {
+  json
+  touch(formId)
+})
 
 /** @param {string} selector */
 async function focus(selector) {
-  await changed()
+  await tick()
   const input = grid?.querySelector(selector)
   if (input instanceof HTMLInputElement) input.focus()
 }
@@ -45,7 +40,6 @@ function addColumn() {
 function removeColumn(index) {
   table.columns.splice(index, 1)
   for (const row of table.rows) row.cells.splice(index, 1)
-  changed()
 }
 
 /** @param {number} index @param {number} offset */
@@ -53,7 +47,6 @@ function moveColumn(index, offset) {
   const swap = (/** @type {string[]} */ list) => { [list[index], list[index + offset]] = [list[index + offset], list[index]] }
   swap(table.columns)
   for (const row of table.rows) swap(row.cells)
-  changed()
 }
 
 function addRow() {
@@ -66,64 +59,49 @@ function addRow() {
 function moveRow(index, offset) {
   const [row] = table.rows.splice(index, 1)
   table.rows.splice(index + offset, 0, row)
-  changed()
 }
 
 /** @param {number} index */
 function removeRow(index) {
   table.rows.splice(index, 1)
-  changed()
-}
-
-function cancel() {
-  dismissed = form
-  table = start()
-  revision++
 }
 </script>
 
-{#key revision}
-  <AdminForm action="?/chartSave" source="chart" errorId="chart-error" form={form === dismissed ? null : form} track>
-    {#snippet children(pending, _field, _feedback, dirty)}
-      <input type="hidden" name="chart" value={json} />
-      <div class="live-table-scroll">
-        <div bind:this={grid} class="live-table" style={`--cols: ${table.columns.length}`} role="group" aria-label="Size chart">
-          <div class="live-table-row is-head">
-            {#each table.columns as _, col (col)}
-              <div class="live-table-cell">
-                <input data-col={col} bind:value={table.columns[col]} maxlength={chartLimits.cell} placeholder="Judul kolom" aria-label={`Judul kolom ${col + 1}`} oninput={changed} />
-                <span class="live-cell-tools" role="group" aria-label={`Atur kolom ${col + 1}`}>
-                  <button type="button" class="admin-button" onpointerdown={(event) => event.preventDefault()} disabled={pending || !col} aria-label={`Geser kolom ${col + 1} ke kiri`} onclick={() => moveColumn(col, -1)}>‹</button>
-                  <button type="button" class="admin-button" onpointerdown={(event) => event.preventDefault()} disabled={pending || col === table.columns.length - 1} aria-label={`Geser kolom ${col + 1} ke kanan`} onclick={() => moveColumn(col, 1)}>›</button>
-                  <button type="button" class="admin-button danger" onpointerdown={(event) => event.preventDefault()} disabled={pending || table.columns.length < 2} aria-label={`Hapus kolom ${col + 1}`} onclick={() => removeColumn(col)}>×</button>
-                </span>
-              </div>
-            {/each}
-            <div class="live-table-side">
-              <button type="button" class="admin-button" disabled={pending || table.columns.length >= chartLimits.columns} onclick={addColumn}>+ Kolom</button>
-            </div>
+<input type="hidden" name="chart" form={formId} value={json} />
+<div class="live-table-scroll">
+  <div bind:this={grid} class="live-table" style={`--cols: ${table.columns.length}`} role="group" aria-label="Size chart">
+    <div class="live-table-row is-head">
+      {#each table.columns as _, col (col)}
+        <div class="live-table-cell">
+          <input data-col={col} bind:value={table.columns[col]} maxlength={chartLimits.cell} placeholder="Judul kolom" aria-label={`Judul kolom ${col + 1}`} />
+          <span class="live-cell-tools" role="group" aria-label={`Atur kolom ${col + 1}`}>
+            <button type="button" class="admin-button" onpointerdown={(event) => event.preventDefault()} disabled={pending || !col} aria-label={`Geser kolom ${col + 1} ke kiri`} onclick={() => moveColumn(col, -1)}>‹</button>
+            <button type="button" class="admin-button" onpointerdown={(event) => event.preventDefault()} disabled={pending || col === table.columns.length - 1} aria-label={`Geser kolom ${col + 1} ke kanan`} onclick={() => moveColumn(col, 1)}>›</button>
+            <button type="button" class="admin-button danger" onpointerdown={(event) => event.preventDefault()} disabled={pending || table.columns.length < 2} aria-label={`Hapus kolom ${col + 1}`} onclick={() => removeColumn(col)}>×</button>
+          </span>
+        </div>
+      {/each}
+      <div class="live-table-side">
+        <button type="button" class="admin-button" disabled={pending || table.columns.length >= chartLimits.columns} onclick={addColumn}>+ Kolom</button>
+      </div>
+    </div>
+    {#each table.rows as row, index (row.id)}
+      <div class="live-table-row">
+        {#each row.cells as _, col (col)}
+          <div class="live-table-cell">
+            <input data-row={index} bind:value={row.cells[col]} maxlength={chartLimits.cell} placeholder="–" aria-label={`${table.columns[col] || `Kolom ${col + 1}`}, baris ${index + 1}`} />
           </div>
-          {#each table.rows as row, index (row.id)}
-            <div class="live-table-row">
-              {#each row.cells as _, col (col)}
-                <div class="live-table-cell">
-                  <input data-row={index} bind:value={row.cells[col]} maxlength={chartLimits.cell} placeholder="–" aria-label={`${table.columns[col] || `Kolom ${col + 1}`}, baris ${index + 1}`} oninput={changed} />
-                </div>
-              {/each}
-              <div class="live-table-side" role="group" aria-label={`Atur baris ${index + 1}`}>
-                <button type="button" class="admin-button" disabled={pending || !index} aria-label={`Naikkan baris ${index + 1}`} onclick={() => moveRow(index, -1)}><span class="admin-symbol" aria-hidden="true">↑</span></button>
-                <button type="button" class="admin-button" disabled={pending || index === table.rows.length - 1} aria-label={`Turunkan baris ${index + 1}`} onclick={() => moveRow(index, 1)}><span class="admin-symbol" aria-hidden="true">↓</span></button>
-                <button type="button" class="admin-button danger" disabled={pending} aria-label={`Hapus baris ${index + 1}`} onclick={() => removeRow(index)}>Hapus</button>
-              </div>
-            </div>
-          {/each}
+        {/each}
+        <div class="live-table-side" role="group" aria-label={`Atur baris ${index + 1}`}>
+          <button type="button" class="admin-button" disabled={pending || !index} aria-label={`Naikkan baris ${index + 1}`} onclick={() => moveRow(index, -1)}><span class="admin-symbol" aria-hidden="true">↑</span></button>
+          <button type="button" class="admin-button" disabled={pending || index === table.rows.length - 1} aria-label={`Turunkan baris ${index + 1}`} onclick={() => moveRow(index, 1)}><span class="admin-symbol" aria-hidden="true">↓</span></button>
+          <button type="button" class="admin-button danger" disabled={pending} aria-label={`Hapus baris ${index + 1}`} onclick={() => removeRow(index)}>Hapus</button>
         </div>
       </div>
-      <button type="button" class="admin-button live-add" disabled={pending || table.rows.length >= chartLimits.rows} onclick={addRow}>+ Tambah baris</button>
-      <EditorSave {pending} {dirty} {message} oncancel={cancel} />
-    {/snippet}
-  </AdminForm>
-{/key}
+    {/each}
+  </div>
+</div>
+<button type="button" class="admin-button live-add" disabled={pending || table.rows.length >= chartLimits.rows} onclick={addRow}>+ Tambah baris</button>
 
 <style>
 .live-table-scroll { margin-top: 20px; overflow-x: auto; padding-bottom: 4px; }

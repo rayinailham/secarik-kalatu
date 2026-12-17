@@ -1,17 +1,14 @@
 <script>
+// Picks photos and prepares them (crop, resize, WebP). They are uploaded when the page is saved.
 import { storefrontImages } from '$lib/data/storefront'
-import { invalidateAll } from '$app/navigation'
-import { useAdmin } from './context'
 import { cropView } from '$lib/crop'
 
-/** @type {{ product?: string, variant?: string, kind?: keyof typeof storefrontImages, label: string }} */
-const { product, variant, kind, label } = $props()
-const admin = useAdmin()
+/** @type {{ kind?: keyof typeof storefrontImages, multiple?: boolean, label: string, disabled?: boolean, onpick: (staged: import('./staged').Staged) => void }} */
+const { kind, multiple = false, label, disabled = false, onpick } = $props()
 const uid = $props.id()
 let busy = $state(false)
 let progress = $state('')
 let failure = $state('')
-let filename = $state('')
 let dragOver = $state(false)
 /** @type {HTMLInputElement} */
 let picker
@@ -109,39 +106,11 @@ async function decode(file) {
   }
 }
 
-/** @param {Record<string, unknown>} payload */
-async function requestUpload(payload) {
-  const response = await fetch('/admin/api/upload', {
-    method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify(payload),
-  })
-  const result = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(result.message ?? (response.status === 401 ? 'Sesi berakhir. Masuk lagi.' : 'Unggahan gagal. Coba lagi.'))
-  return result
-}
-
-/** @param {string} url @param {Blob} blob @param {number} index @param {number} total */
-function send(url, blob, index, total) {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest()
-    xhr.open('PUT', url)
-    xhr.timeout = 90000
-    xhr.setRequestHeader('Content-Type', 'image/webp')
-    xhr.setRequestHeader('Cache-Control', 'max-age=31536000')
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable) progress = `Mengunggah foto ${filename} · ${Math.round((index + event.loaded / event.total) / total * 100)}%`
-    }
-    xhr.onload = () => xhr.status >= 200 && xhr.status < 300 ? resolve(undefined) : reject(new Error('Foto gagal diunggah. Coba lagi.'))
-    xhr.onerror = xhr.ontimeout = () => reject(new Error('Koneksi terputus saat mengunggah. Coba lagi.'))
-    xhr.send(blob)
-  })
-}
-
 /** @param {File} file @returns {Promise<boolean>} false when the owner skipped the file in the crop step */
-async function upload(file) {
+async function prepare(file) {
   const img = await decode(file)
-  let images
   try {
+    let images
     if (kind) {
       images = await Promise.all(storefrontImages[kind].map((width) => resize(img, width, true, kind === 'og' ? 630 : 0)))
     } else {
@@ -152,21 +121,11 @@ async function upload(file) {
       const source = picked === 'full' ? img : picked
       images = [await resize(source, 1600), await resize(source, 480)]
     }
+    onpick({ images, url: URL.createObjectURL(images[0].blob), name: file.name })
+    return true
   } finally {
     if ('close' in img) img.close()
   }
-  const { ticket, uploads } = await requestUpload(kind
-    ? { step: 'prepare', kind, dimensions: images.map(({ width, height }) => ({ width, height })) }
-    : { step: 'prepare', product, variant, width: images[0].width, height: images[0].height })
-  try {
-    for (const [index, image] of images.entries()) await send(uploads[index], image.blob, index, images.length)
-    progress = `Menyimpan ${filename}…`
-    await requestUpload({ step: 'finish', ticket })
-  } catch (cause) {
-    const result = await requestUpload({ step: 'cancel', ticket }).catch(() => null)
-    if (!result?.saved) throw cause
-  }
-  return true
 }
 
 /** @param {File[]} files */
@@ -174,36 +133,28 @@ async function selected(files) {
   if (!files.length || busy) return
   busy = true
   failure = ''
-  let saved = 0
-  admin.dirty(picker, true)
   try {
     for (const [index, file] of files.entries()) {
-      filename = file.name
-      progress = `Menyiapkan ${filename} (${index + 1}/${files.length})…`
+      progress = `Menyiapkan ${file.name} (${index + 1}/${files.length})…`
       try {
-        if (await upload(file)) saved++
+        await prepare(file)
       } catch (cause) {
-        const message = cause instanceof Error ? cause.message : 'Unggahan gagal.'
+        const message = cause instanceof Error ? cause.message : 'Foto tidak bisa diproses.'
         failure = [failure, `${file.name}: ${message}`].filter(Boolean).join('\n')
       }
-    }
-    if (saved) {
-      await invalidateAll()
-      admin.saved()
     }
   } finally {
     picker.value = ''
     progress = ''
     busy = false
-    admin.dirty(picker, false)
   }
 }
 </script>
 
 <div class="admin-stack" aria-busy={busy}>
-  <label class="upload-picker" class:drop-zone={!variant && !kind} class:drag-over={dragOver}
+  <label class="upload-picker" class:drop-zone={multiple} class:drag-over={dragOver}
     ondragover={(event) => {
-      if (!variant && !kind && !busy && event.dataTransfer?.types.includes('Files')) {
+      if (multiple && !busy && !disabled && event.dataTransfer?.types.includes('Files')) {
         event.preventDefault()
         dragOver = true
       }
@@ -214,11 +165,11 @@ async function selected(files) {
       dragOver = false
       selected(Array.from(event.dataTransfer?.files ?? []))
     }}>
-    <input bind:this={picker} class="visually-hidden" type="file" accept="image/*" multiple={!variant && !kind} disabled={busy} onchange={(event) => selected(Array.from(event.currentTarget.files ?? []))} />
+    <input bind:this={picker} class="visually-hidden" type="file" accept="image/*" {multiple} disabled={busy || disabled} onchange={(event) => selected(Array.from(event.currentTarget.files ?? []))} />
     <span class="admin-button">{label}</span>
     {#if kind === 'og'}<small>Gunakan gambar 1200 × 630 px. Gambar dipotong dari tengah.</small>
     {:else if kind === 'hero'}<small>Pilih foto selebar 2560 px agar tetap tajam di layar besar.</small>
-    {:else if !variant && !kind}<small><span class="desktop-hint">Seret foto ke sini atau</span> pilih dari perangkat.</small>{/if}
+    {:else if multiple}<small><span class="desktop-hint">Seret foto ke sini atau</span> pilih dari perangkat.</small>{/if}
   </label>
   <div role="status">{progress}{#if busy} <span class="admin-spinner" aria-hidden="true"></span>{/if}</div>
   {#if failure}<p class="field-error upload-error" role="alert">{failure}</p>{/if}

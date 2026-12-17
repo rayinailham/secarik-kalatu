@@ -1,5 +1,6 @@
 import { error, fail, isHttpError, isRedirect } from '@sveltejs/kit'
 import { checked, database, photoUrl } from './db'
+import { DraftError, sizeList, sortChanges } from '$lib/admin-draft'
 
 export const uuid = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i
 
@@ -20,22 +21,6 @@ export function field(data, field, label, max, optional = false) {
   return value
 }
 
-/** @param {FormData} data @param {string} [key] */
-export function rowId(data, key = 'id') {
-  const id = data.get(key)
-  if (typeof id !== 'string' || !uuid.test(id)) throw new FieldError(key, 'Data yang dipilih tidak valid.')
-  return id
-}
-
-/** @param {FormData} data */
-function sizes(data) {
-  const values = field(data, 'sizes', 'Ukuran', 360, true).split(',').map((size) => size.trim()).filter(Boolean)
-  if (values.length > 20 || values.some((size) => size.length > 16)) {
-    throw new FieldError('sizes', 'Maksimal 20 ukuran, masing-masing 16 karakter.')
-  }
-  return [...new Set(values)]
-}
-
 /** @param {FormData} data */
 export function productFields(data) {
   const slug = field(data, 'slug', 'Slug', 80)
@@ -46,27 +31,8 @@ export function productFields(data) {
   }
   return {
     name: field(data, 'name', 'Nama', 100), type: field(data, 'type', 'Jenis', 100), slug,
-    desc_id: field(data, 'desc_id', 'Deskripsi', 4000), bullets, sizes: sizes(data),
+    desc_id: field(data, 'desc_id', 'Deskripsi', 4000), bullets, sizes: sizeList(data.get('sizes')),
   }
-}
-
-/** @param {FormData} data */
-export function variantFields(data) {
-  return { name: field(data, 'name', 'Nama varian', 100), sizes: sizes(data) }
-}
-
-/** @param {FormData} data */
-export function statusField(data) {
-  const status = data.get('status')
-  if (status !== 'available' && status !== 'booked' && status !== 'sold') {
-    throw new FieldError('status', 'Pilih status varian yang tersedia.')
-  }
-  return status
-}
-
-/** @param {FormData} data */
-export function faqFields(data) {
-  return { title: field(data, 'title', 'Pertanyaan', 160), body: field(data, 'body', 'Jawaban', 8000) }
 }
 
 /** @param {FormData} data */
@@ -103,53 +69,22 @@ function ranks(db, table, product) {
   return product ? query.eq('product_id', product) : query
 }
 
+/**
+ * Writes the new order: row n gets sort n × 1024, only rows whose sort changed are updated.
+ * @param {DB} db @param {RankedTable} table @param {string[]} order @param {Ranked[]} current @param {string} [product]
+ */
+export async function saveOrder(db, table, order, current, product) {
+  for (const { id, sort } of sortChanges(order, current)) {
+    let query = db.from(table).update({ sort }).eq('id', id)
+    if (product) query = query.eq('product_id', product)
+    checked(await query.select('id').single())
+  }
+}
+
 /** @param {DB} db @param {RankedTable} table @param {string} [product] */
 export async function nextSort(db, table, product) {
   const [last] = checked(await ranks(db, table, product).order('sort', { ascending: false }).limit(1))
   return Math.min(2147483647, (last?.sort ?? -1024) + 1024)
-}
-
-/** @param {DB} db @param {RankedTable} table @param {FormData} data @param {string} [product] */
-export async function reorder(db, table, data, product) {
-  const id = rowId(data)
-  const direction = data.get('direction')
-  const destination = data.get('target')
-  if (direction !== 'up' && direction !== 'down' &&
-      !(table === 'product_photos' && (direction === 'first' || (typeof destination === 'string' && uuid.test(destination))))) {
-    throw new FieldError('direction', 'Arah urutan tidak valid.')
-  }
-  const rows = checked(await ranks(db, table, product).order('sort').order('id'))
-  const index = rows.findIndex((row) => row.id === id)
-  if (index < 0) throw new FieldError('id', 'Data ini sudah tidak ada.')
-  const target = direction === 'first' ? 0 : direction === 'up' ? index - 1 :
-    direction === 'down' ? index + 1 : rows.findIndex((row) => row.id === destination)
-  if (target === index || !rows[target]) return
-
-  /** @param {Ranked} row @param {number} sort */
-  async function setSort(row, sort) {
-    let query = db.from(table).update({ sort }).eq('id', row.id).eq('sort', row.sort)
-    if (product) query = query.eq('product_id', product)
-    const changed = checked(await query.select('id').maybeSingle())
-    if (!changed) throw new FieldError('id', 'Urutan berubah. Muat ulang dan coba lagi.')
-    row.sort = sort
-  }
-  const rest = rows.filter((row) => row.id !== id)
-  const before = rest[target - 1]
-  const after = rest[target]
-  let low = before?.sort ?? -2147483649
-  let high = after?.sort ?? 2147483648
-  if (high - low < 2) {
-    // Open a gap in order, so a partial retry keeps the previous visual order intact.
-    const start = rows.at(-1)?.sort ?? 0
-    if (start + rows.length * 1024 > 2147483647) throw new FieldError('direction', 'Urutan sudah mencapai batas.')
-    for (const [offset, row] of rows.toReversed().entries()) {
-      await setSort(row, start + (rows.length - offset) * 1024)
-    }
-    low = before?.sort ?? -2147483649
-    high = after?.sort ?? 2147483648
-  }
-  const sort = before && after ? Math.floor((low + high) / 2) : before ? Math.min(high - 1, low + 1024) : Math.max(low + 1, high - 1024)
-  await setSort(rows[index], sort)
 }
 
 /** @param {DB} db @param {string} id */
@@ -191,7 +126,7 @@ export function mutation(write) {
       return { saved: true, source }
     } catch (cause) {
       if (isRedirect(cause) || isHttpError(cause)) throw cause
-      if (cause instanceof FieldError) return fail(400, { field: cause.field, message: cause.message, source })
+      if (cause instanceof FieldError || cause instanceof DraftError) return fail(400, { field: cause.field, message: cause.message, source })
       if (cause && typeof cause === 'object' && 'code' in cause && cause.code === '23505') {
         return fail(409, { field: 'slug', message: 'Slug ini sudah dipakai.', source })
       }
@@ -216,12 +151,3 @@ export async function listProducts(db) {
   }))
 }
 
-/** @param {DB} db @param {FormData} data @param {string} id */
-export async function toggleProduct(db, data, id) {
-  const key = data.get('field')
-  const value = data.get('value')
-  if ((key !== 'highlight' && key !== 'published') || (value !== 'true' && value !== 'false')) {
-    throw new FieldError('field', 'Pilihan tidak valid.')
-  }
-  checked(await db.from('products').update({ [key]: value === 'true' }).eq('id', id).select('id').single())
-}

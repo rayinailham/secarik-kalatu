@@ -1,11 +1,10 @@
 import { redirect } from '@sveltejs/kit'
-import {
-  field, FieldError, getProduct, mutation, nextSort, productEditor, productFields, removePhotos,
-  reorder, rowId, statusField, toggleProduct, variantFields,
-} from '$lib/server/admin-data'
+import { field, FieldError, getProduct, mutation, productEditor, productFields, removePhotos, saveOrder } from '$lib/server/admin-data'
 import { checked, database } from '$lib/server/db'
 import { publicRead } from '$lib/server/public-data'
-import { parseChart, sortBySize } from '$lib/size-chart'
+import { checkFiles, photoPaths, photoTicket } from '$lib/server/upload'
+import { DraftError, photoList, readJson, variantList } from '$lib/admin-draft'
+import { parseChart } from '$lib/size-chart'
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ params, cookies }) {
@@ -25,13 +24,63 @@ function forProduct(write) {
 
 /** @type {import('./$types').Actions} */
 export const actions = {
+  // The whole page is one draft: text, switches, photos, variants and size chart are written together.
   save: forProduct(async (data, db, id, product) => {
     const fields = productFields(data)
     const price = 'price_text' in product ? { price_text: field(data, 'price_text', 'Harga', 40, true) || null } : {}
     const old = 'price_old_text' in product ? { price_old_text: field(data, 'price_old_text', 'Harga coret', 40, true) || null } : {}
-    checked(await db.from('products').update({ ...fields, ...price, ...old }).eq('id', id).select('id').single())
+    const draft = readJson(data.get('draft'), 'draft')
+    if (typeof draft?.published !== 'boolean' || typeof draft.highlight !== 'boolean') throw new DraftError('draft', 'Perubahan tidak terbaca. Muat ulang halaman lalu ulangi.')
+    const photos = photoList(draft.photos).map((photo) => ({ ...photo, upload: photo.ticket ? photoTicket(photo.ticket, id, null) : null }))
+    const variants = variantList(draft.variants).map((variant) => ({ ...variant, upload: variant.ticket ? photoTicket(variant.ticket, id, variant.id) : null }))
+    let chart
+    try { chart = parseChart(data.get('chart')) } catch (cause) { throw new FieldError('chart', cause instanceof Error ? cause.message : 'Size chart tidak valid.') }
+
+    const saved = await productEditor(db, id)
+    const savedPhotos = new Map(saved.photos.map((photo) => [photo.id, photo]))
+    const savedVariants = new Map(saved.variants.map((variant) => [variant.id, variant]))
+    if (photos.some((photo) => photo.id && !savedPhotos.has(photo.id))) throw new FieldError('draft', 'Ada foto yang sudah dihapus di tempat lain. Muat ulang halaman.')
+    const uploads = [...photos, ...variants].flatMap(({ upload }) => upload ? photoPaths(upload) : [])
+    if (uploads.length) await checkFiles(db, uploads, 'draft')
+
+    checked(await db.from('products').update({ ...fields, ...price, ...old, published: draft.published, highlight: draft.highlight, size_chart: chart }).eq('id', id).select('id').single())
+
+    const keptPhotos = new Set(photos.map((photo) => photo.id))
+    const goneShots = saved.photos.filter((photo) => !keptPhotos.has(photo.id))
+    if (goneShots.length) {
+      checked(await db.from('product_photos').delete().eq('product_id', id).in('id', goneShots.map((photo) => photo.id)))
+      await removePhotos(db, goneShots.flatMap((photo) => [photo.path, photo.thumb_path]))
+    }
+    const order = photos.map((photo) => photo.id ?? /** @type {{ id: string }} */ (photo.upload).id)
+    for (const [index, { upload }] of photos.entries()) {
+      if (!upload) continue
+      const [path, thumb] = photoPaths(upload)
+      checked(await db.from('product_photos').insert({ id: upload.id, product_id: id, path, thumb_path: thumb, width: upload.width, height: upload.height, sort: (index + 1) * 1024 }))
+    }
+    await saveOrder(db, 'product_photos', order,
+      [...saved.photos, ...photos.flatMap(({ upload }, index) => upload ? [{ id: upload.id, sort: (index + 1) * 1024 }] : [])], id)
+
+    const keptVariants = new Set(variants.map((variant) => variant.id))
+    const goneVariants = saved.variants.filter((variant) => !keptVariants.has(variant.id))
+    if (goneVariants.length) {
+      checked(await db.from('variants').delete().eq('product_id', id).in('id', goneVariants.map((variant) => variant.id)))
+      await removePhotos(db, goneVariants.flatMap((variant) => [variant.photo_path, variant.thumb_path]))
+    }
+    for (const [index, { id: key, name, sizes, status, upload }] of variants.entries()) {
+      const before = savedVariants.get(key)
+      const photo = upload ? (([photo_path, thumb_path]) => ({ photo_path, thumb_path }))(photoPaths(upload)) : {}
+      const sort = (index + 1) * 1024
+      if (!before) {
+        checked(await db.from('variants').insert({ id: key, product_id: id, name, sizes, status, sort, ...photo }))
+        continue
+      }
+      const changes = Object.fromEntries(Object.entries({ name, sizes, status, sort, ...photo })
+        .filter(([column, value]) => JSON.stringify(before[column]) !== JSON.stringify(value)))
+      if (!Object.keys(changes).length) continue
+      checked(await db.from('variants').update(changes).eq('product_id', id).eq('id', key).select('id').single())
+      if (upload) await removePhotos(db, [before.photo_path, before.thumb_path])
+    }
   }),
-  toggle: forProduct((data, db, id) => toggleProduct(db, data, id)),
   delete: mutation(async (data, db, { params, cookies }) => {
     if (data.get("confirmed") !== "true") throw new FieldError("confirmed", "Konfirmasi penghapusan dulu.")
     const id = params.id ?? ''
@@ -52,39 +101,5 @@ export const actions = {
     checked(await db.from('products').delete().eq('id', id).select('id').single())
     cookies.set('kalatu_deleted', '1', { path: '/admin', maxAge: 60 })
     redirect(303, '/admin/products')
-  }),
-  photoMove: forProduct((data, db, id) => reorder(db, 'product_photos', data, id)),
-  photoDelete: forProduct(async (data, db, id) => {
-    const photo = checked(await db.from('product_photos').select('id, path, thumb_path').eq('product_id', id).eq('id', rowId(data)).single())
-    await removePhotos(db, [photo.path, photo.thumb_path])
-    checked(await db.from('product_photos').delete().eq('id', photo.id).eq('product_id', id))
-  }),
-  variantAdd: forProduct(async (data, db, id) => {
-    const fields = variantFields(data)
-    checked(await db.from('variants').insert({ ...fields, product_id: id, sort: await nextSort(db, 'variants', id) }))
-  }),
-  variantSave: forProduct(async (data, db, id) => {
-    checked(await db.from('variants').update(variantFields(data)).eq('product_id', id).eq('id', rowId(data)).select('id').single())
-  }),
-  variantStatus: forProduct(async (data, db, id) => {
-    checked(await db.from('variants').update({ status: statusField(data) }).eq('product_id', id).eq('id', rowId(data)).select('id').single())
-  }),
-  variantMove: forProduct((data, db, id) => reorder(db, 'variants', data, id)),
-  variantDelete: forProduct(async (data, db, id) => {
-    const variant = checked(await db.from('variants').select('id, photo_path, thumb_path').eq('product_id', id).eq('id', rowId(data)).single())
-    await removePhotos(db, [variant.photo_path, variant.thumb_path])
-    checked(await db.from('variants').delete().eq('product_id', id).eq('id', variant.id))
-  }),
-  chartSave: forProduct(async (data, db, id) => {
-    let chart
-    try { chart = parseChart(data.get('chart')) } catch (cause) { throw new FieldError('chart', cause instanceof Error ? cause.message : 'Size chart tidak valid.') }
-    checked(await db.from('products').update({ size_chart: chart }).eq('id', id).select('id').single())
-  }),
-  variantSort: forProduct(async (data, db, id, product) => {
-    const rows = checked(await db.from('variants').select('id, sizes').eq('product_id', id))
-    const order = sortBySize(rows, product.sizes ?? [])
-    for (const [index, variant] of order.entries()) {
-      checked(await db.from('variants').update({ sort: (index + 1) * 1024 }).eq('product_id', id).eq('id', variant))
-    }
   }),
 }

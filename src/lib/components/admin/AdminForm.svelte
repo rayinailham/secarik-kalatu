@@ -4,13 +4,15 @@ import { onDestroy, onMount, tick } from 'svelte'
 import { useAdmin } from './context'
 
 /** @typedef {import('./context').Feedback} Feedback */
-/** @type {{ action?: string, id?: string, errorId?: string, onedit?: (element: HTMLFormElement) => void, source: string, form?: Feedback | null, children: import('svelte').Snippet<[boolean, string | undefined, string | undefined, boolean]>, track?: boolean, pending?: boolean, confirm?: string, reset?: boolean, saved?: boolean, optimistic?: (data: FormData) => () => void }} */
-let { action, id, errorId, onedit, source, form, children, track = false, pending = $bindable(false), confirm, reset = false, saved = true, optimistic } = $props()
+/** @type {{ action?: string, id?: string, errorId?: string, onedit?: (element: HTMLFormElement) => void, source: string, form?: Feedback | null, children: import('svelte').Snippet<[boolean, string | undefined, string | undefined, boolean]>, track?: boolean, pending?: boolean, confirm?: string, reset?: boolean, saved?: boolean, optimistic?: (data: FormData) => () => void, before?: (data: FormData) => Promise<void> }} */
+let { action, id, errorId, onedit, source, form, children, track = false, pending = $bindable(false), confirm, reset = false, saved = true, optimistic, before } = $props()
 const admin = useAdmin()
 let dirty = $state(false)
 /** @type {HTMLFormElement} */
 let element
-const feedback = $derived(form?.source === source ? form : null)
+/** set when `before` (photo uploads) fails, cleared on the next answer from the server */
+let failure = $state('')
+const feedback = $derived(failure ? { source, message: failure } : form?.source === source ? form : null)
 const generatedId = $props.id()
 const feedbackId = $derived(errorId ?? generatedId)
 let initial = ''
@@ -36,14 +38,23 @@ onDestroy(() => { if (element) admin.dirty(element, false) })
     onedit?.(element)
   }}
 
-  use:enhance={({ cancel, formElement, formData }) => {
+  use:enhance={async ({ cancel, formElement, formData }) => {
     if (pending || (confirm && !window.confirm(confirm))) {
       cancel()
       return
     }
     if (confirm) formData.set('confirmed', 'true')
-    const finish = optimistic?.(formData)
     pending = true
+    failure = ''
+    try {
+      await before?.(formData)
+    } catch (cause) {
+      failure = cause instanceof Error ? cause.message : 'Foto gagal diunggah. Coba lagi.'
+      pending = false
+      cancel()
+      return
+    }
+    const finish = optimistic?.(formData)
     return async ({ result, update }) => {
       const applied = result.type === 'success' || result.type === 'redirect'
       try {
@@ -64,7 +75,10 @@ onDestroy(() => { if (element) admin.dirty(element, false) })
         pending = false
         if (track && applied && result.type === 'success') {
           await tick()
+          // a draft re-check can run before this point, against the old snapshot
           initial = snapshot()
+          dirty = false
+          admin.dirty(formElement, false)
         }
       }
     }

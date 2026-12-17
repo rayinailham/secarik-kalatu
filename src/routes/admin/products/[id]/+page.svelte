@@ -1,70 +1,164 @@
 <script>
-import { onMount, tick } from 'svelte'
+// The product page as the web shows it. Every change waits in the browser as one draft until Simpan;
+// new photos are uploaded then too.
+import { onMount, tick, untrack } from 'svelte'
 import AdminForm from '$lib/components/admin/AdminForm.svelte'
 import EditorSave from '$lib/components/admin/EditorSave.svelte'
 import ImageUpload from '$lib/components/admin/ImageUpload.svelte'
 import LiveChart from '$lib/components/admin/LiveChart.svelte'
 import LiveCopy from '$lib/components/admin/LiveCopy.svelte'
-import MoveButtons from '$lib/components/admin/MoveButtons.svelte'
-import ProductSwitch from '$lib/components/admin/ProductSwitch.svelte'
-import SaveButton from '$lib/components/admin/SaveButton.svelte'
 import ProductPhoto from '$lib/components/ProductPhoto.svelte'
-import { useAdmin } from '$lib/components/admin/context'
+import Switch from '$lib/components/admin/Switch.svelte'
+import { touch, useAdmin } from '$lib/components/admin/context'
+import { upload } from '$lib/components/admin/staged'
 import { grow } from '$lib/components/admin/grow'
+import { sortBySize } from '$lib/size-chart'
 
 /** @type {{ data: import('./$types').PageData, form: import('./$types').ActionData }} */
 const { data, form } = $props()
-const { product, photos, variants } = $derived(data)
+const product = $derived(data.product)
 const admin = useAdmin()
+const FORM = 'product-edit'
 const statuses = { available: 'Tersedia', booked: 'Dibooking', sold: 'Terjual' }
+
+/** @typedef {{ id?: string, key?: string, src?: string | null, full?: string | null, width?: number, height?: number }} Photo */
+/** @typedef {{ id: string, name: string, sizes: string, status: 'available' | 'booked' | 'sold', src?: string | null, photo?: string }} Variant */
+/** photos picked but not uploaded yet, by key @type {Map<string, import('$lib/components/admin/staged').Staged>} */
+const staged = new Map()
+const start = () => ({
+  published: data.product.published,
+  highlight: data.product.highlight,
+  /** @type {Photo[]} */
+  photos: data.photos.map(({ id, src, full, width, height }) => ({ id, src, full, width, height })),
+  /** @type {Variant[]} */
+  variants: data.variants.map(({ id, name, sizes, status, src }) => ({ id, name, sizes: sizes.join(', '), status, src })),
+})
+let draft = $state(untrack(start))
+const json = $derived(JSON.stringify({
+  published: draft.published,
+  highlight: draft.highlight,
+  photos: draft.photos.map(({ id, key }) => id ? { id } : { key }),
+  variants: draft.variants.map(({ id, name, sizes, status, photo }) => ({ id, name, sizes, status, photo })),
+}))
+$effect(() => {
+  json
+  touch(FORM)
+})
 let revision = $state(0)
+let saving = $state(false)
+let progress = $state('')
 /** @type {typeof form} */
 let dismissed = $state(null)
 /** @type {import('$lib/components/admin/context').Feedback | null} */
-const productFeedback = $derived(form !== dismissed && form?.source === 'product' && 'message' in form ? form : null)
-let selectedPhoto = $state('')
-const photoIndex = $derived(Math.max(0, photos.findIndex((photo) => photo.id === selectedPhoto)))
-const photo = $derived(photos[photoIndex])
-let addingVariant = $state(false)
+const feedback = $derived(form !== dismissed && form?.source === 'product' && 'message' in form ? form : null)
+let selected = $state('')
+const photoIndex = $derived(Math.max(0, draft.photos.findIndex((photo) => (photo.id ?? photo.key) === selected)))
+const photo = $derived(draft.photos[photoIndex])
 let dragging = $state('')
 let dropTarget = $state('')
-let dropId = $state('')
-let dropBusy = $state(false)
+
+/** Back to the saved product: after Batal, and after a save brings fresh data. */
+function reset() {
+  for (const { url } of staged.values()) URL.revokeObjectURL(url)
+  staged.clear()
+  draft = start()
+  dismissed = form
+  revision++
+  touch(FORM)
+}
+let seen = untrack(() => data)
+$effect.pre(() => {
+  if (data !== seen) {
+    seen = data
+    untrack(reset)
+  }
+})
+
+/** @param {import('$lib/components/admin/staged').Staged} picked */
+function stage(picked) {
+  const key = crypto.randomUUID()
+  staged.set(key, picked)
+  return key
+}
+
+/** @param {import('$lib/components/admin/staged').Staged} picked */
+function addPhoto(picked) {
+  const key = stage(picked)
+  draft.photos.push({ key, src: picked.url, full: picked.url, width: picked.images[0].width, height: picked.images[0].height })
+  selected = key
+}
+
+/** @param {number} from @param {number} to */
+function movePhoto(from, to) {
+  const [item] = draft.photos.splice(from, 1)
+  draft.photos.splice(to, 0, item)
+  selected = item.id ?? item.key ?? ''
+}
 
 /** @param {number} direction */
 function showPhoto(direction) {
-  selectedPhoto = photos[(photoIndex + direction + photos.length) % photos.length].id
+  const next = draft.photos[(photoIndex + direction + draft.photos.length) % draft.photos.length]
+  selected = next.id ?? next.key ?? ''
 }
 
-function cancelEdit() {
-  dismissed = form
-  revision++
-  tick().then(() => {
-    const input = document.querySelector('#product-edit input')
-    if (input instanceof HTMLElement) input.focus()
-  })
+/** @param {DragEvent} event @param {number} index */
+function dropPhoto(event, index) {
+  event.preventDefault()
+  const from = draft.photos.findIndex((item) => (item.id ?? item.key) === dragging)
+  dragging = dropTarget = ''
+  if (from >= 0 && from !== index) movePhoto(from, index)
+}
+
+/** @param {number} index @param {number} offset */
+function moveVariant(index, offset) {
+  const [item] = draft.variants.splice(index, 1)
+  draft.variants.splice(index + offset, 0, item)
+}
+
+async function addVariant() {
+  draft.variants.push({ id: crypto.randomUUID(), name: '', sizes: '', status: 'available' })
+  await tick()
+  const inputs = document.querySelectorAll('.live-variant input[data-name]')
+  const last = inputs[inputs.length - 1]
+  if (last instanceof HTMLInputElement) last.focus()
+}
+
+function sortVariants() {
+  const editor = document.getElementById(FORM)
+  const sizes = String(editor instanceof HTMLFormElement ? new FormData(editor).get('sizes') ?? '' : '').split(',').map((size) => size.trim()).filter(Boolean)
+  const order = sortBySize(draft.variants.map((variant) => ({ id: variant.id, sizes: variant.sizes.split(',').map((size) => size.trim()).filter(Boolean) })), sizes)
+  draft.variants.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
+}
+
+/** Uploads the new photos and puts their tickets in the draft that is sent. @param {FormData} formData */
+async function sendPhotos(formData) {
+  const sent = JSON.parse(String(formData.get('draft')))
+  const jobs = [
+    ...sent.photos.filter((/** @type {{ key?: string }} */ item) => item.key).map((/** @type {{ key: string, ticket?: string }} */ item) => ({ item, key: item.key, target: { product: product.id } })),
+    ...sent.variants.filter((/** @type {{ photo?: string }} */ item) => item.photo).map((/** @type {{ id: string, photo: string, ticket?: string }} */ item) => ({ item, key: item.photo, target: { product: product.id, variant: item.id } })),
+  ]
+  try {
+    for (const [index, { item, key, target }] of jobs.entries()) {
+      progress = `Mengunggah foto ${index + 1} dari ${jobs.length}…`
+      const picked = staged.get(key)
+      if (!picked) throw new Error('Foto baru hilang dari halaman. Pilih lagi.')
+      item.ticket = await upload(picked, target)
+      delete item.key
+      delete item.photo
+    }
+  } finally {
+    progress = ''
+  }
+  formData.set('draft', JSON.stringify(sent))
 }
 
 /** @param {KeyboardEvent} event */
 function shortcut(event) {
   if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return
-  const focused = document.activeElement
-  const target = focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement ? focused.form : document.getElementById('product-edit')
-  if (!(target instanceof HTMLFormElement)) return
+  const editor = document.getElementById(FORM)
+  if (!(editor instanceof HTMLFormElement)) return
   event.preventDefault()
-  target.requestSubmit()
-}
-
-/** @param {DragEvent} event @param {string} id */
-async function dropPhoto(event, id) {
-  event.preventDefault()
-  if (!dragging || dragging === id || dropBusy) return
-  dropTarget = id
-  dropId = dragging
-  dragging = ''
-  await tick()
-  const dropForm = document.getElementById('photo-drop')
-  if (dropForm instanceof HTMLFormElement) dropForm.requestSubmit()
+  editor.requestSubmit()
 }
 
 onMount(() => {
@@ -74,66 +168,52 @@ onMount(() => {
 })
 </script>
 
-{#snippet remove(action, id, prompt, text, symbol = false)}
-  <AdminForm {action} source={`delete-${id}`} {form} confirm={prompt}>
-    {#snippet children(pending)}
-      <input type="hidden" name="id" value={id} />
-      {#if symbol}
-        <button class="admin-button danger" type="submit" disabled={pending} aria-label={text}>Hapus{#if pending}<span class="admin-spinner" aria-hidden="true"></span>{/if}</button>
-      {:else}
-        <SaveButton {pending} label={text} danger />
-      {/if}
-    {/snippet}
-  </AdminForm>
-{/snippet}
-
 <svelte:window onkeydown={shortcut} />
 
 <div class="live-bar">
   <h1 class="visually-hidden">Ubah {product.name} {product.type}</h1>
   <a class="admin-text" href="/admin/products">‹ Katalog</a>
   <div class="live-bar-status">
-    <span class="live-switch">Tampil <ProductSwitch id={product.id} name={product.name} field="published" value={product.published} {form} /></span>
-    <span class="live-switch">Sorotan <ProductSwitch id={product.id} name={product.name} field="highlight" value={product.highlight} {form} /></span>
+    <span class="live-switch">Tampil <Switch bind:checked={draft.published} label={`Tampilkan ${product.name} di web`} disabled={saving} /></span>
+    <span class="live-switch">Sorotan <Switch bind:checked={draft.highlight} label={`Sorot ${product.name}`} disabled={saving} /></span>
     {#if product.published}<a class="admin-text" href={`/p/${product.slug}`} target="_blank" rel="noopener">Lihat di web ↗</a>{/if}
-    {@render remove('?/delete', product.id, `Hapus produk ${product.name} beserta semua foto, varian, dan ukuran?`, 'Hapus produk')}
+    <AdminForm action="?/delete" source="delete-product" {form} confirm={`Hapus produk ${product.name} beserta semua foto, varian, dan ukuran?`}>
+      {#snippet children(pending)}
+        <button class="admin-button danger" type="submit" disabled={pending || saving}>Hapus produk{#if pending}<span class="admin-spinner" aria-hidden="true"></span>{/if}</button>
+      {/snippet}
+    </AdminForm>
   </div>
 </div>
-<p class="live-hint muted">Halaman ini tampil seperti di web. Klik teks untuk mengubah, tombol di bawah foto dan varian untuk menambah, menggeser, atau menghapus.{#if !product.published}{' '}Produk ini sedang disembunyikan dari web.{/if}</p>
+<p class="live-hint muted">Halaman ini tampil seperti di web. Ubah apa saja di sini, perubahan baru dikirim saat Simpan.{#if !draft.published}{' '}Produk ini disembunyikan dari web.{/if}</p>
 
+<input type="hidden" name="draft" form={FORM} value={json} />
 <article class="live-page live-product">
   <div class="live-overview">
     <section id="photos" class="admin-section" aria-label="Foto produk">
       <div class="live-gallery">
-        {#if photos.length > 1}<button type="button" class="live-arrow" aria-label="Foto sebelumnya" onclick={() => showPhoto(-1)}>‹</button>{/if}
+        {#if draft.photos.length > 1}<button type="button" class="live-arrow" aria-label="Foto sebelumnya" onclick={() => showPhoto(-1)}>‹</button>{/if}
         <span class="live-photo"><ProductPhoto src={photo?.full} alt={photo ? `Foto ${photoIndex + 1}` : ''} width={photo?.width ?? 600} height={photo?.height ?? 800} eager /></span>
-        {#if photos.length > 1}<button type="button" class="live-arrow" aria-label="Foto berikutnya" onclick={() => showPhoto(1)}>›</button>{/if}
+        {#if draft.photos.length > 1}<button type="button" class="live-arrow" aria-label="Foto berikutnya" onclick={() => showPhoto(1)}>›</button>{/if}
       </div>
       <div class="live-tools">
         {#if photo}
-          <span class="live-tag">{photoIndex === 0 ? 'Foto utama' : `Foto ${photoIndex + 1}`} · {photoIndex + 1}/{photos.length}</span>
+          <span class="live-tag">{photoIndex === 0 ? 'Foto utama' : `Foto ${photoIndex + 1}`} · {photoIndex + 1}/{draft.photos.length}{#if photo.key} · baru{/if}</span>
           <div class="admin-actions">
-            {#if photoIndex}
-              <AdminForm action="?/photoMove" source={`primary-${photo.id}`} {form}>
-                {#snippet children(pending)}
-                  <input type="hidden" name="id" value={photo.id} />
-                  <button class="admin-button" type="submit" name="direction" value="first" disabled={pending}>Jadikan utama</button>
-                {/snippet}
-              </AdminForm>
-            {/if}
-            <MoveButtons action="?/photoMove" id={photo.id} title={`foto ${photoIndex + 1}`} index={photoIndex} count={photos.length} {form} sideways />
-            {@render remove('?/photoDelete', photo.id, `Hapus foto ${photoIndex + 1}?`, `Hapus foto ${photoIndex + 1}`, true)}
+            {#if photoIndex}<button type="button" class="admin-button" disabled={saving} onclick={() => movePhoto(photoIndex, 0)}>Jadikan utama</button>{/if}
+            <button type="button" class="admin-button" disabled={saving || photoIndex === 0} aria-label={`Geser foto ${photoIndex + 1} ke depan`} onclick={() => movePhoto(photoIndex, photoIndex - 1)}><span class="admin-symbol" aria-hidden="true">‹</span></button>
+            <button type="button" class="admin-button" disabled={saving || photoIndex === draft.photos.length - 1} aria-label={`Geser foto ${photoIndex + 1} ke belakang`} onclick={() => movePhoto(photoIndex, photoIndex + 1)}><span class="admin-symbol" aria-hidden="true">›</span></button>
+            <button type="button" class="admin-button danger" disabled={saving} aria-label={`Hapus foto ${photoIndex + 1}`} onclick={() => { draft.photos.splice(photoIndex, 1); selected = '' }}>Hapus</button>
           </div>
-          {#if photos.length > 1}
+          {#if draft.photos.length > 1}
             <ol class="live-thumbs" aria-label="Pilih foto, seret untuk mengurutkan">
-              {#each photos as item, index (item.id)}
-                <li class:drop-target={dragging && dropTarget === item.id}
-                  ondragover={(event) => { if (dragging && dragging !== item.id) { event.preventDefault(); dropTarget = item.id } }}
-                  ondrop={(event) => dropPhoto(event, item.id)}>
+              {#each draft.photos as item, index (item.id ?? item.key)}
+                <li class:drop-target={dragging && dropTarget === (item.id ?? item.key)}
+                  ondragover={(event) => { if (dragging && dragging !== (item.id ?? item.key)) { event.preventDefault(); dropTarget = item.id ?? item.key ?? '' } }}
+                  ondrop={(event) => dropPhoto(event, index)}>
                   <button type="button" aria-label={`Lihat foto ${index + 1}`} aria-pressed={index === photoIndex} draggable="true"
-                    onclick={() => selectedPhoto = item.id}
-                    ondragstart={(event) => { dragging = item.id; event.dataTransfer?.setData('text/plain', item.id) }}
-                    ondragend={() => { dragging = ''; if (!dropId) dropTarget = '' }}>
+                    onclick={() => selected = item.id ?? item.key ?? ''}
+                    ondragstart={(event) => { dragging = item.id ?? item.key ?? ''; event.dataTransfer?.setData('text/plain', dragging) }}
+                    ondragend={() => { dragging = dropTarget = '' }}>
                     {#if item.src}<img src={item.src} alt="" width="48" height="64" />{/if}
                   </button>
                 </li>
@@ -141,28 +221,17 @@ onMount(() => {
             </ol>
           {/if}
         {/if}
-        <ImageUpload product={product.id} label="+ Tambah foto" />
+        <ImageUpload multiple label="+ Tambah foto" disabled={saving} onpick={addPhoto} />
       </div>
-      <AdminForm id="photo-drop" action="?/photoMove" source="photo-drop" {form} optimistic={() => {
-        dropBusy = true
-        return () => { dropBusy = false; dropId = ''; dropTarget = '' }
-      }}>
-        {#snippet children()}
-          <input type="hidden" name="id" value={dropId} />
-          <input type="hidden" name="target" value={dropTarget} />
-        {/snippet}
-      </AdminForm>
     </section>
 
     <section id="information" class="live-copy admin-section" aria-label="Teks produk">
-      {#key revision}
-        <AdminForm id="product-edit" errorId="product-edit-error" action="?/save" source="product" form={form === dismissed ? null : form} track>
-          {#snippet children(pending, field, feedback, dirty)}
-            <LiveCopy {product} {pending} {field} {feedback} />
-            <EditorSave {pending} {dirty} oncancel={cancelEdit} message={productFeedback?.message} />
-          {/snippet}
-        </AdminForm>
-      {/key}
+      <AdminForm id={FORM} errorId="product-edit-error" action="?/save" source="product" form={form === dismissed ? null : form} track bind:pending={saving} before={sendPhotos}>
+        {#snippet children(pending, field, fieldFeedback, dirty)}
+          {#key revision}<LiveCopy {product} {pending} {field} feedback={fieldFeedback} />{/key}
+          <EditorSave {pending} {dirty} oncancel={reset} message={progress || feedback?.message} />
+        {/snippet}
+      </AdminForm>
     </section>
   </div>
 
@@ -171,71 +240,38 @@ onMount(() => {
     {#if !product.size_chart?.rows?.length}<p class="live-note">Belum ada size chart. Bagian ini tidak tampil di web.</p>
     {:else if !product.size_chart.rows.every((/** @type {string[]} */ row) => row.every((cell) => cell.trim()))}<p class="live-note">Tabel tampil di web setelah semua sel terisi.</p>{/if}
     <p class="live-note">Klik judul kolom atau sel untuk mengubah. Isi bebas: angka, huruf, “20 x 15 cm”, atau harga.</p>
-    <LiveChart chart={product.size_chart ?? null} {form} />
+    {#key revision}<LiveChart chart={product.size_chart ?? null} formId={FORM} pending={saving} />{/key}
   </section>
 
   <section id="variants" class="live-section admin-section" aria-labelledby="variants-heading">
     <div class="live-section-head">
       <h2 id="variants-heading" class="live-summary"><span aria-hidden="true">›</span> Available Pieces</h2>
-      {#if variants.length > 1}
-        <AdminForm action="?/variantSort" source="variant-sort" {form}>
-          {#snippet children(pending)}
-            <button class="admin-button" type="submit" disabled={pending}>Urutkan menurut size{#if pending}<span class="admin-spinner" aria-hidden="true"></span>{/if}</button>
-          {/snippet}
-        </AdminForm>
-      {/if}
+      {#if draft.variants.length > 1}<button type="button" class="admin-button" disabled={saving} onclick={sortVariants}>Urutkan menurut size</button>{/if}
     </div>
-    {#if !variants.length}<p class="live-note">Belum ada varian. Di web tampil “Varian segera hadir”.</p>{/if}
+    {#if !draft.variants.length}<p class="live-note">Belum ada varian. Di web tampil “Varian segera hadir”.</p>{/if}
     <ul class="live-variants">
-      {#each variants as variant, index (variant.id)}
+      {#each draft.variants as variant, index (variant.id)}
         <li class="live-variant">
           <ProductPhoto src={variant.src} alt="" width={300} height={400} />
-          <AdminForm action="?/variantSave" source={`variant-${variant.id}`} {form} track>
-            {#snippet children(pending, field, feedback, dirty)}
-              <input type="hidden" name="id" value={variant.id} />
-              <p class="live-caption">
-                <span class="live-grow"><input use:grow size="1" name="name" defaultValue={variant.name} maxlength="100" required placeholder="Nama varian" aria-label={`Nama varian ${index + 1}`} aria-invalid={field === 'name'} aria-describedby={field === 'name' ? feedback : undefined} /></span>
-                <span class="live-size"><span aria-hidden="true">,</span> size <span class="live-grow"><input use:grow size="1" name="sizes" defaultValue={variant.sizes.join(', ')} maxlength="360" placeholder="–" aria-label={`Ukuran ${variant.name}, pisahkan dengan koma`} aria-invalid={field === 'sizes'} aria-describedby={field === 'sizes' ? feedback : undefined} /></span></span>
-              </p>
-              {#if dirty || pending}<SaveButton {pending} />{/if}
-            {/snippet}
-          </AdminForm>
-          <AdminForm action="?/variantStatus" source={`status-${variant.id}`} {form}>
-            {#snippet children(pending)}
-              <input type="hidden" name="id" value={variant.id} />
-              <select name="status" class="live-status" class:is-out={variant.status !== 'available'} value={variant.status} disabled={pending} aria-label={`Status ${variant.name}`}
-                onchange={(event) => event.currentTarget.form?.requestSubmit()}>
-                {#each Object.entries(statuses) as [key, label] (key)}<option value={key}>{label}</option>{/each}
-              </select>
-            {/snippet}
-          </AdminForm>
+          <p class="live-caption">
+            <span class="live-grow"><input use:grow size="1" data-name bind:value={variant.name} maxlength="100" placeholder="Nama varian" aria-label={`Nama varian ${index + 1}`} disabled={saving} /></span>
+            <span class="live-size"><span aria-hidden="true">,</span> size <span class="live-grow"><input use:grow size="1" bind:value={variant.sizes} maxlength="360" placeholder="–" aria-label={`Ukuran ${variant.name || `varian ${index + 1}`}, pisahkan dengan koma`} disabled={saving} /></span></span>
+          </p>
+          <select class="live-status" class:is-out={variant.status !== 'available'} bind:value={variant.status} disabled={saving} aria-label={`Status ${variant.name || `varian ${index + 1}`}`}>
+            {#each Object.entries(statuses) as [key, label] (key)}<option value={key}>{label}</option>{/each}
+          </select>
           <div class="live-variant-tools">
-            <ImageUpload product={product.id} variant={variant.id} label={variant.src ? 'Ganti foto' : '+ Foto'} />
+            <ImageUpload label={variant.src ? 'Ganti foto' : '+ Foto'} disabled={saving} onpick={(picked) => { variant.photo = stage(picked); variant.src = picked.url }} />
             <div class="admin-actions">
-              <MoveButtons action="?/variantMove" id={variant.id} title={variant.name} {index} count={variants.length} {form} sideways />
-              {@render remove('?/variantDelete', variant.id, `Hapus varian ${variant.name} beserta fotonya?`, `Hapus varian ${variant.name}`, true)}
+              <button type="button" class="admin-button" disabled={saving || index === 0} aria-label={`Geser ${variant.name || `varian ${index + 1}`} ke depan`} onclick={() => moveVariant(index, -1)}><span class="admin-symbol" aria-hidden="true">‹</span></button>
+              <button type="button" class="admin-button" disabled={saving || index === draft.variants.length - 1} aria-label={`Geser ${variant.name || `varian ${index + 1}`} ke belakang`} onclick={() => moveVariant(index, 1)}><span class="admin-symbol" aria-hidden="true">›</span></button>
+              <button type="button" class="admin-button danger" disabled={saving} aria-label={`Hapus ${variant.name || `varian ${index + 1}`}`} onclick={() => draft.variants.splice(index, 1)}>Hapus</button>
             </div>
           </div>
         </li>
       {/each}
       <li class="live-variant">
-        {#if addingVariant}
-          <AdminForm action="?/variantAdd" source="variant-new" {form} track reset>
-            {#snippet children(pending, field, feedback)}
-              <div class="live-new">
-                <label>Nama varian <input name="name" maxlength="100" required aria-invalid={field === 'name'} aria-describedby={field === 'name' ? feedback : undefined} /></label>
-                <label>Ukuran <input name="sizes" maxlength="360" placeholder="1, 2" aria-invalid={field === 'sizes'} aria-describedby={field === 'sizes' ? feedback : undefined} /></label>
-                <div class="admin-actions">
-                  <button class="admin-button primary" type="submit" disabled={pending}>Tambah</button>
-                  <button class="admin-button" type="button" disabled={pending} onclick={() => addingVariant = false}>Batal</button>
-                </div>
-                <small class="muted">Foto varian bisa ditambah setelah ini.</small>
-              </div>
-            {/snippet}
-          </AdminForm>
-        {:else}
-          <button type="button" class="live-add-tile" onclick={async () => { addingVariant = true; await tick(); /** @type {HTMLInputElement | null} */ (document.querySelector('.live-new input[name=name]'))?.focus() }}><span aria-hidden="true">+</span> Tambah varian</button>
-        {/if}
+        <button type="button" class="live-add-tile" disabled={saving} onclick={addVariant}><span aria-hidden="true">+</span> Tambah varian</button>
       </li>
     </ul>
   </section>
@@ -268,7 +304,6 @@ onMount(() => {
 .live-variant-tools { display: grid; gap: 6px; font: 13px/1.4 var(--admin-font); color: var(--admin-ink); }
 .live-add-tile { display: grid; place-content: center; gap: 4px; width: 100%; aspect-ratio: 3 / 4; border: 1px dashed var(--admin-field); background: var(--admin-paper); color: var(--admin-ink); font: 600 14px var(--admin-font); border-radius: 4px; }
 .live-add-tile span { font-size: 30px; font-weight: 400; line-height: 1; }
-.live-new { display: grid; gap: 10px; padding: 12px; border: 1px dashed var(--admin-field); border-radius: 4px; font: 14px/1.5 var(--admin-font); color: var(--admin-ink); }
 @media (hover: hover) and (pointer: fine) {
   .live-add-tile:hover { background: #eeeef0; }
   .live-thumbs button:hover { opacity: 1; }

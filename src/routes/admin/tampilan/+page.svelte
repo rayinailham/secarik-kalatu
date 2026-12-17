@@ -1,9 +1,13 @@
 <script>
 // Storefront copy edited on a drawing of the home page: every text sits where the web shows it.
+// Texts, highlight switches and new photos wait in the browser until Simpan.
+import { untrack } from 'svelte'
 import AdminForm from '$lib/components/admin/AdminForm.svelte'
 import EditorSave from '$lib/components/admin/EditorSave.svelte'
 import ImageUpload from '$lib/components/admin/ImageUpload.svelte'
-import ProductSwitch from '$lib/components/admin/ProductSwitch.svelte'
+import Switch from '$lib/components/admin/Switch.svelte'
+import { touch } from '$lib/components/admin/context'
+import { upload } from '$lib/components/admin/staged'
 import { grow } from '$lib/components/admin/grow'
 import ProductPhoto from '$lib/components/ProductPhoto.svelte'
 import SocialLinks from '$lib/components/SocialLinks.svelte'
@@ -21,8 +25,19 @@ const feedback = $derived(form !== dismissed && form?.source === 'storefront' &&
 /** @type {boolean | null} */
 let highlightsDraft = $state(null)
 const showHighlights = $derived(highlightsDraft ?? store.showHighlights)
+const FORM = 'storefront-copy'
+const startHighlights = () => Object.fromEntries(data.products.map((product) => [product.id, product.highlight]))
+let highlights = $state(untrack(startHighlights))
+/** new photos by kind, uploaded on Simpan @type {Partial<Record<'hero' | 'footer' | 'og', import('$lib/components/admin/staged').Staged>>} */
+let images = $state({})
+const draftJson = $derived(JSON.stringify([highlights, Object.keys(images)]))
+$effect(() => {
+  draftJson
+  touch(FORM)
+})
+let progress = $state('')
 const published = $derived(data.products.filter((product) => product.published))
-const highlighted = $derived(published.some((product) => product.highlight))
+const highlighted = $derived(published.some((product) => highlights[product.id]))
 /** @type {Record<string, { label: string, max: number, optional: boolean }>} */
 const fields = Object.fromEntries(storefrontSections.flatMap((section) => section.fields)
   .map(([key, label, max, optional]) => [key, { label, max, optional: Boolean(optional) }]))
@@ -36,10 +51,48 @@ const value = (key) => String(store[/** @type {keyof typeof store} */ (key)] ?? 
 /** @param {string} key */
 const hint = (key) => fields[key].optional ? `+ ${fields[key].label.toLowerCase()} (opsional)` : fields[key].label
 
+function clearDraft() {
+  for (const picked of Object.values(images)) URL.revokeObjectURL(picked.url)
+  images = {}
+  highlights = startHighlights()
+  touch(FORM)
+}
+let seen = untrack(() => data)
+$effect.pre(() => {
+  if (data !== seen) {
+    seen = data
+    untrack(clearDraft)
+  }
+})
+
 function cancel() {
   dismissed = form
   highlightsDraft = null
   revision++
+  clearDraft()
+}
+
+/** @param {'hero' | 'footer' | 'og'} kind @param {import('$lib/components/admin/staged').Staged} picked */
+function stage(kind, picked) {
+  if (images[kind]) URL.revokeObjectURL(images[kind].url)
+  images[kind] = picked
+}
+
+/** Uploads the new photos; their tickets go with the texts. @param {FormData} formData */
+async function sendPhotos(formData) {
+  const entries = Object.entries(images)
+  /** @type {Record<string, string>} */
+  const tickets = {}
+  try {
+    for (const [index, [kind, picked]] of entries.entries()) {
+      progress = `Mengunggah foto ${index + 1} dari ${entries.length}…`
+      tickets[kind] = await upload(picked, { kind })
+    }
+  } finally {
+    progress = ''
+  }
+  formData.set('images', JSON.stringify(tickets))
+  formData.set('highlights', JSON.stringify(highlights))
 }
 </script>
 
@@ -73,12 +126,13 @@ function cancel() {
   <h1>Tampilan toko</h1>
   <a class="admin-text" href="/" target="_blank" rel="noopener">Lihat toko ↗</a>
 </div>
-<p class="live-hint muted">Beranda web, bagian demi bagian. Klik teks bergaris putus-putus untuk mengubahnya, lalu Simpan. Foto diganti lewat tombol di pojok foto.</p>
+<p class="live-hint muted">Beranda web, bagian demi bagian. Klik teks bergaris putus-putus untuk mengubahnya, lalu Simpan. Foto diganti lewat tombol di pojok foto. Semua perubahan baru dikirim saat Simpan.</p>
 
 {#key revision}
-  <AdminForm id="storefront-copy" action="?/save" source="storefront" errorId="storefront-error" bind:pending={savingCopy} form={form === dismissed ? null : form} track>
+  <AdminForm id={FORM} action="?/save" source="storefront" errorId="storefront-error" bind:pending={savingCopy} form={form === dismissed ? null : form} track before={sendPhotos}>
     {#snippet children(pending, _field, _feedback, dirty)}
-      <EditorSave {pending} {dirty} message={feedback?.message} oncancel={cancel} />
+      <input type="hidden" name="draft" value={draftJson} />
+      <EditorSave {pending} {dirty} message={progress || feedback?.message} oncancel={cancel} />
     {/snippet}
   </AdminForm>
 
@@ -86,7 +140,8 @@ function cancel() {
     <section aria-labelledby="part-hero">
       {@render part('hero', 'Hero', '/#hero')}
       <div class="live-page live-hero">
-        {#if store.hero.src}<img class="live-hero-photo" src={store.hero.src} srcset={store.hero.srcset} sizes="(min-width: 1024px) 70vw, 100vw" width={store.hero.width} height={store.hero.height} alt="" />{/if}
+        {#if images.hero}<img class="live-hero-photo" src={images.hero.url} width={images.hero.images[0].width} height={images.hero.images[0].height} alt="" />
+        {:else if store.hero.src}<img class="live-hero-photo" src={store.hero.src} srcset={store.hero.srcset} sizes="(min-width: 1024px) 70vw, 100vw" width={store.hero.width} height={store.hero.height} alt="" />{/if}
         <div class="live-hero-veil" aria-hidden="true"></div>
         <div class="live-hero-top">
           <img class="live-hero-logo" src="/brand/logo-kalatu.webp" width="501" height="244" alt="Kalatu" />
@@ -97,7 +152,7 @@ function cancel() {
           <p class="live-hero-pillars">{@render line('pillar1')} <span aria-hidden="true">|</span> {@render line('pillar2')} <span aria-hidden="true">|</span> {@render line('pillar3')}</p>
           <SocialLinks settings={data.settings} />
         </div>
-        <div class="live-photo-tool"><ImageUpload kind="hero" label="Ganti foto" /></div>
+        <div class="live-photo-tool"><ImageUpload kind="hero" label={images.hero ? 'Ganti lagi' : 'Ganti foto'} disabled={savingCopy} onpick={(picked) => stage('hero', picked)} /></div>
       </div>
       {@render meta('heroAlt', 'dibacakan untuk pengunjung tunanetra')}
     </section>
@@ -115,13 +170,13 @@ function cancel() {
         {:else if !highlighted}<p class="live-note">Belum ada produk tampil yang masuk sorotan, jadi carousel tidak muncul di web.</p>{/if}
         <ul class="live-strip">
           {#each data.products as product (product.id)}
-            <li class:is-dim={!product.highlight || !product.published}>
+            <li class:is-dim={!highlights[product.id] || !product.published}>
               <span class="live-strip-photo">
                 <ProductPhoto src={product.thumb} alt="" />
-                {#if !product.published}<span class="live-flag">Disembunyikan</span>{:else if !product.highlight}<span class="live-flag">Tidak disorot</span>{/if}
+                {#if !product.published}<span class="live-flag">Disembunyikan</span>{:else if !highlights[product.id]}<span class="live-flag">Tidak disorot</span>{/if}
               </span>
               <span class="live-strip-caption">{product.name} {product.type}</span>
-              <span class="live-switch">Sorotan <ProductSwitch id={product.id} name={product.name} field="highlight" value={product.highlight} {form} /></span>
+              <span class="live-switch">Sorotan <Switch bind:checked={highlights[product.id]} label={`Sorot ${product.name}`} disabled={savingCopy} /></span>
             </li>
           {/each}
         </ul>
@@ -168,8 +223,9 @@ function cancel() {
           <p class="live-note">Nomor, email, dan tautan media sosial diubah di <a class="admin-text" href="/admin/settings">Pengaturan</a>.</p>
         </div>
         <div class="live-footer-photo">
-          {#if store.footer.src}<img src={store.footer.src} width={store.footer.width} height={store.footer.height} alt="" loading="lazy" />{/if}
-          <div class="live-photo-tool"><ImageUpload kind="footer" label="Ganti foto" /></div>
+          {#if images.footer}<img src={images.footer.url} width={images.footer.images[0].width} height={images.footer.images[0].height} alt="" />
+          {:else if store.footer.src}<img src={store.footer.src} width={store.footer.width} height={store.footer.height} alt="" loading="lazy" />{/if}
+          <div class="live-photo-tool"><ImageUpload kind="footer" label={images.footer ? 'Ganti lagi' : 'Ganti foto'} disabled={savingCopy} onpick={(picked) => stage('footer', picked)} /></div>
         </div>
       </div>
       {@render meta('footerAlt', 'opsional, dibacakan untuk pengunjung tunanetra')}
@@ -188,8 +244,9 @@ function cancel() {
           <p class="live-seo-label">Saat link dibagikan di WhatsApp dan media sosial</p>
           <div class="live-share">
             <div class="live-share-photo">
-              {#if store.og.src}<img src={store.og.src} width={store.og.width} height={store.og.height} alt="" loading="lazy" />{/if}
-              <div class="live-photo-tool"><ImageUpload kind="og" label="Ganti gambar" /></div>
+              {#if images.og}<img src={images.og.url} width={images.og.images[0].width} height={images.og.images[0].height} alt="" />
+              {:else if store.og.src}<img src={store.og.src} width={store.og.width} height={store.og.height} alt="" loading="lazy" />{/if}
+              <div class="live-photo-tool"><ImageUpload kind="og" label={images.og ? 'Ganti lagi' : 'Ganti gambar'} disabled={savingCopy} onpick={(picked) => stage('og', picked)} /></div>
             </div>
             <div class="live-share-text">
               <p class="live-share-title">{@render para('socialTitle')}</p>
