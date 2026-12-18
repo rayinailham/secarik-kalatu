@@ -3,7 +3,7 @@
 import { tick, untrack } from 'svelte'
 import { grow } from './grow'
 import { slugify } from '$lib/slug'
-import { oldPriceTooLow, rupiah } from '$lib/price'
+import { formatTyping, oldPriceTooLow, rupiah } from '$lib/price'
 
 /** @type {{ product: { name: string, type: string, slug: string, desc_id: string, bullets: string[], sizes: string[], price_text?: string | null, price_old_text?: string | null }, fresh?: boolean, field?: string, feedback?: string, pending: boolean }} */
 const { product, fresh, field, feedback, pending } = $props()
@@ -32,6 +32,19 @@ function changed(element) {
 }
 
 /** A price written as rupiah on blur counts as an edit too. @param {Event} event */
+/** Rp shows up as soon as a digit is typed (deleting is left alone so a dot or Rp can be removed by hand).
+ * @param {InputEvent & { currentTarget: HTMLInputElement }} event @param {(text: string) => void} set */
+function typing(event, set) {
+  const input = event.currentTarget
+  if (!event.inputType?.startsWith('insert')) return
+  const { text, caret } = formatTyping(input.value, input.selectionStart ?? input.value.length)
+  if (text === input.value) return
+  input.value = text
+  input.setSelectionRange(caret, caret)
+  set(text)
+  if (input.parentElement) input.parentElement.dataset.value = text
+}
+
 async function settle(event) {
   const input = /** @type {Element} */ (event.currentTarget)
   await tick()
@@ -72,9 +85,9 @@ async function removeBullet(index) {
 {#if 'price_text' in product}
   <p id="price" class="live-price admin-section">
     {#if 'price_old_text' in product}
-      <span class="live-price-old"><span class="live-grow"><input use:grow size="1" name="price_old_text" bind:value={priceOld} onblur={(event) => { priceOld = rupiah(priceOld); settle(event) }} maxlength="40" placeholder="+ harga coret" aria-label="Harga coret (harga sebelum diskon), opsional" {...invalid('price_old_text')} /></span></span>
+      <span class="live-price-old"><span class="live-grow"><input use:grow size="1" name="price_old_text" bind:value={priceOld} oninput={(event) => typing(event, (text) => { priceOld = text })} onblur={(event) => { priceOld = rupiah(priceOld); settle(event) }} maxlength="40" placeholder="+ harga coret" aria-label="Harga coret (harga sebelum diskon), opsional" {...invalid('price_old_text')} /></span></span>
     {/if}
-    <span class="live-grow"><input use:grow size="1" name="price_text" bind:value={price} onblur={(event) => { price = rupiah(price); settle(event) }} maxlength="40" placeholder="+ harga" aria-label="Harga, opsional" {...invalid('price_text')} /></span>
+    <span class="live-grow"><input use:grow size="1" name="price_text" bind:value={price} oninput={(event) => typing(event, (text) => { price = text })} onblur={(event) => { price = rupiah(price); settle(event) }} maxlength="40" placeholder="+ harga" aria-label="Harga, opsional" {...invalid('price_text')} /></span>
     {#if priceOld && !price}<small class="live-note">Harga coret tampil kalau harga juga diisi.</small>
     {:else if oldPriceTooLow(price, priceOld)}<small class="live-note field-error">Harga coret (harga sebelum diskon) harus lebih tinggi dari harga.</small>{/if}
   </p>
