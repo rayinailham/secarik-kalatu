@@ -6,6 +6,7 @@ test('size chart keeps free text, trims, drops empty rows', () => {
   const chart = parseChart(JSON.stringify({ columns: [' Size ', 'Ukuran', 'Harga'], rows: [['S', '20 x 15 cm', 'Rp85.000'], ['', '', ''], ['M']] }))
   assert.deepEqual(chart, { columns: ['Size', 'Ukuran', 'Harga'], rows: [['S', '20 x 15 cm', 'Rp85.000'], ['M', '', '']] })
   assert.equal(parseChart(JSON.stringify({ columns: ['Size'], rows: [] })), null)
+  assert.deepEqual(parseChart(JSON.stringify({ columns: ['Size\nchart'], rows: [['20 x\n 15 cm']] })), { columns: ['Size chart'], rows: [['20 x 15 cm']] })
 })
 
 test('size chart rejects bad shapes and limits', () => {

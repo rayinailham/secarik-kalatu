@@ -253,16 +253,15 @@ const discarded = () => data.isNew ? goto('/admin/products') : invalidateAll()
 .live-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .live-section-head :global(.admin-button) { font: 14px var(--admin-font); }
 .live-variants { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px 20px; padding: 0; margin: 26px 0 0; }
-/* photo, caption, status and tools line up across a row even when a name wraps */
-.live-variant { display: grid; grid-row: span 4; grid-template-rows: subgrid; align-content: start; row-gap: 8px; margin-bottom: 24px; }
-.live-variant:last-child > .live-add-tile { grid-row: 1; }
-.live-variant > :global(:is(img, .photo-pending)) { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: var(--bg-soft); }
-.live-caption { display: flex; flex-wrap: wrap; justify-content: center; align-content: start; align-items: baseline; gap: 0 .3em; margin: 0 0 4px; font-size: 20px; line-height: 1.3; text-align: center; }
+/* Reserve two caption lines without sharing intrinsic photo heights across subgrid tracks. */
+.live-variant { display: grid; align-content: start; align-items: start; row-gap: 8px; margin-bottom: 24px; min-width: 0; }
+.live-variant > :global(:is(img, .photo-pending)) { width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; background: var(--bg-soft); }
+.live-caption { display: flex; flex-wrap: wrap; justify-content: center; align-content: start; align-items: baseline; gap: 0 .3em; min-height: 2.8em; margin: 0 0 4px; font-size: 20px; line-height: 1.3; text-align: center; }
 .live-caption input { text-align: center; }
 .live-size { display: inline-flex; align-items: baseline; gap: .25em; color: var(--ink-soft); }
 .live-caption > [aria-hidden] { margin-left: -.3em; }
 .live-variant :global(.admin-button) { min-height: 36px; min-width: 36px; padding: 4px 9px; }
-.live-status { min-height: 36px; padding-block: 4px; }
+.live-status { min-height: 40px; padding-block: 4px; }
 .live-status.is-out { color: #8a532e; }
 .live-variant-tools { display: grid; align-content: start; gap: 6px; font: 13px/1.4 var(--admin-font); color: var(--admin-ink); }
 .live-add-tile { display: grid; place-content: center; gap: 4px; width: 100%; aspect-ratio: 3 / 4; border: 1px dashed var(--admin-field); background: var(--admin-paper); color: var(--admin-ink); font: 600 14px var(--admin-font); border-radius: 4px; }

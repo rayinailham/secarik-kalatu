@@ -15,11 +15,11 @@ export function parseChart(raw) {
   if (!Array.isArray(columns) || !Array.isArray(rows) || !columns.every(isText) || !rows.every((row) => Array.isArray(row) && row.every(isText))) {
     throw new Error('Size chart tidak terbaca. Muat ulang halaman.')
   }
-  const titles = columns.map((title) => title.trim())
+  const titles = columns.map((title) => title.replace(/\s+/g, ' ').trim())
   if (titles.length < 1 || titles.length > chartLimits.columns) throw new Error(`Size chart punya 1 sampai ${chartLimits.columns} kolom.`)
   if (rows.length > chartLimits.rows) throw new Error(`Size chart maksimal ${chartLimits.rows} baris.`)
   if (titles.some((title) => !title)) throw new Error('Setiap kolom perlu judul.')
-  const cells = rows.map((row) => titles.map((_, index) => (row[index] ?? '').trim()))
+  const cells = rows.map((row) => titles.map((_, index) => (row[index] ?? '').replace(/\s+/g, ' ').trim()))
   if ([...titles, ...cells.flat()].some((cell) => cell.length > chartLimits.cell)) {
     throw new Error(`Isi tiap sel maksimal ${chartLimits.cell} karakter.`)
   }
