@@ -15,7 +15,7 @@ const lanes = $derived([
   { id: 'description', title: 'Deskripsi', action: 'Isi deskripsi', hint: 'Teks singkat di halaman produk.', done: '', needs: (/** @type {any} */ p) => !p.hasDescription },
 ].map((lane) => ({ ...lane, products: data.products.filter(lane.needs) }))
   .filter((lane) => lane.id !== 'description' || lane.products.length))
-const taskCount = $derived(lanes.reduce((sum, lane) => sum + lane.products.length, 0))
+const taskCount = $derived(lanes.reduce((sum, lane) => sum + (lane.optional ? 0 : lane.products.length), 0))
 // price is optional, so it never blocks a product from counting as complete
 const complete = $derived(data.products.filter((product) => lanes.every((lane) => lane.optional || !lane.needs(product))).length)
 </script>
@@ -46,7 +46,7 @@ const complete = $derived(data.products.filter((product) => lanes.every((lane) =
       {#each lanes as lane (lane.id)}
         <section class="lane" aria-labelledby={`lane-${lane.id}`}>
           <header>
-            <h3 id={`lane-${lane.id}`}>{lane.title}</h3>
+            <h3 id={`lane-${lane.id}`}>{lane.title}{#if lane.optional} (opsional){/if}</h3>
             <span class="count" aria-label={`${lane.products.length} produk`}>{lane.products.length}</span>
           </header>
           <p class="hint">{lane.hint}</p>

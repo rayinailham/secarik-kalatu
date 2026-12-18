@@ -59,9 +59,10 @@ function changed() {
   syncDirty()
   clearTimeout(timer)
   timer = 0
-  if (snapshot() === saved && !saves) return
+  if (snapshot() === saved && !saves) { status = ''; return }
   clearError()
   shown = null
+  status = 'unsaved'
   timer = window.setTimeout(persist, 1200)
 }
 
@@ -85,7 +86,7 @@ function persist(leaving = false) {
       if (!response.ok) throw new Error(result.message)
       saved = body
       draftAt = result.savedAt
-      status = ''
+      status = snapshot() === saved ? '' : 'unsaved'
     } catch {
       status = 'error'
       if (!leaving && mounted) timer = window.setTimeout(persist, 5000)
@@ -199,6 +200,7 @@ beforeNavigate(({ willUnload }) => { if (timer) persist(willUnload) })
       {#if admin.uploading}Menyiapkan / mengunggah foto…
       {:else if feedback?.message}{feedback.message}
       {:else if message}{message}
+      {:else if status === 'unsaved'}Perubahan belum tersimpan
       {:else if status === 'saving'}Menyimpan draf…
       {:else if status === 'error'}Draf belum tersimpan, dicoba lagi…
       {:else if draftAt}Draf tersimpan {time(draftAt)} · belum tampil di web{/if}

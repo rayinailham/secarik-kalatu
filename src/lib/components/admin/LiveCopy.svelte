@@ -74,7 +74,7 @@ async function removeBullet(index) {
     {#if 'price_old_text' in product}
       <span class="live-price-old"><span class="live-grow"><input use:grow size="1" name="price_old_text" bind:value={priceOld} onblur={(event) => { priceOld = rupiah(priceOld); settle(event) }} maxlength="40" placeholder="+ harga coret" aria-label="Harga coret (harga sebelum diskon), opsional" {...invalid('price_old_text')} /></span></span>
     {/if}
-    <span class="live-grow"><input use:grow size="1" name="price_text" bind:value={price} onblur={(event) => { price = rupiah(price); settle(event) }} maxlength="40" placeholder="+ harga (opsional)" aria-label="Harga, opsional" {...invalid('price_text')} /></span>
+    <span class="live-grow"><input use:grow size="1" name="price_text" bind:value={price} onblur={(event) => { price = rupiah(price); settle(event) }} maxlength="40" placeholder="+ harga" aria-label="Harga, opsional" {...invalid('price_text')} /></span>
     {#if priceOld && !price}<small class="live-note">Harga coret tampil kalau harga juga diisi.</small>
     {:else if oldPriceTooLow(price, priceOld)}<small class="live-note field-error">Harga coret (harga sebelum diskon) harus lebih tinggi dari harga.</small>{/if}
   </p>

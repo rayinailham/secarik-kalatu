@@ -81,6 +81,7 @@ onMount(() => {
   <button class="preview__close" type="button" aria-label="Tutup preview varian" onclick={(event) => close(event.detail === 0)}>×</button>
   <div bind:this={content} class="preview__content">
     <ProductPhoto src={variant.photo} alt={`${title}, varian ${variant.name}`} width={900} height={1200} eager />
+    <p class="preview__caption">{variant.name}{#if variant.sizes.length}, size {variant.sizes.join(', ')}{/if}</p>
     {#if variant.status === 'available'}
     <a class="preview__order" href={whatsappLink(settings.whatsapp, orderMessage(settings.wa_template, title, variant.name))} target="_blank" rel="noopener noreferrer" aria-label={`I want this! Tanya ${title} varian ${variant.name} di WhatsApp`}>
       <svg viewBox="0 0 32 32" width="44" height="44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
@@ -97,14 +98,15 @@ onMount(() => {
 
 <style>
 .preview__status { margin: 0; padding: 7px 14px; text-align: center; background: var(--bg); color: #8a532e; }
+.preview__caption { margin: 0; max-width: 40ch; padding: 6px 14px; background: var(--bg); color: var(--ink); font: 18px/1.4 var(--serif); text-align: center; overflow-wrap: anywhere; }
 .preview { position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 64px 20px 20px; border: 0; background: transparent; color: var(--ink); overflow: auto; overscroll-behavior: contain; }
 .preview[open] { display: grid; place-items: center; }
 .preview::backdrop { background: color-mix(in srgb, var(--ink) 65%, transparent); backdrop-filter: blur(12px); opacity: 1; transition: opacity 220ms var(--ease-out); }
 @starting-style { .preview.animate-open::backdrop { opacity: 0; } }
 .preview.is-closing::backdrop { opacity: 0; transition-duration: 140ms; }
 .preview__content { display: grid; justify-items: center; gap: 16px; max-width: 100%; }
-.preview__content > :global(:is(img, .photo-pending)) { width: auto; height: auto; max-width: 100%; max-height: min(90vh, calc(100dvh - 160px)); object-fit: contain; }
-.preview__content > :global(.photo-pending) { width: min(72vw, 420px, (100dvh - 160px) * 0.75); }
+.preview__content > :global(:is(img, .photo-pending)) { width: auto; height: auto; max-width: 100%; max-height: min(90vh, calc(100dvh - 220px)); object-fit: contain; }
+.preview__content > :global(.photo-pending) { width: min(72vw, 420px, (100dvh - 220px) * 0.75); }
 .preview__close { position: absolute; right: 16px; top: 12px; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; font-size: 36px; line-height: 1; background: var(--bg); color: var(--ink); border-radius: 50%; }
 .preview__order { display: flex; align-items: center; gap: 12px; min-height: 52px; }
 .preview__order svg { color: var(--wa); }

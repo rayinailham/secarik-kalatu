@@ -22,7 +22,7 @@ async function draft() {
     useAdmin: () => ({ dirty: (_, value) => { dirty = value } }),
     FormData: class { *[Symbol.iterator]() { yield ['name', value] } },
     clearTimeout: (id) => timers.delete(id),
-    window: { setTimeout(fn) { timers.set(++nextTimer, fn); return nextTimer }, confirm: () => true },
+    window: { setTimeout(fn, delay) { timers.set(++nextTimer, { fn, delay }); return nextTimer }, confirm: () => true },
     fetch: (_, options) => new Promise((resolve) => requests.push({ options, resolve })),
   })
   vm.runInContext(`${source}\nelement = {};`, context)
@@ -33,6 +33,7 @@ async function draft() {
     edit(next) { value = next; vm.runInContext('changed()', context) },
     persist: (leaving = false) => vm.runInContext(`persist(${leaving})`, context),
     get dirty() { return dirty },
+    get status() { return vm.runInContext('status', context) },
     async respond(ok) {
       await Promise.resolve()
       const request = requests.at(-1)
@@ -40,6 +41,31 @@ async function draft() {
     },
   }
 }
+
+test('new typing immediately replaces saved feedback and keeps the 1.2 s debounce', async () => {
+  const form = await draft()
+  form.edit('first')
+  assert.equal(form.status, 'unsaved')
+  assert.equal([...form.timers.values()][0].delay, 1200)
+  assert.equal(form.requests.length, 0)
+  const save = form.persist()
+  assert.equal(form.status, 'saving')
+  form.edit('second')
+  assert.equal(form.status, 'unsaved')
+  await form.respond(true)
+  await save
+  assert.equal(form.status, 'unsaved', 'an older save must not show saved feedback for newer typing')
+  const latest = form.persist()
+  await form.respond(true)
+  await latest
+  assert.equal(form.status, '')
+  form.edit('third')
+  assert.equal(form.status, 'unsaved')
+  form.edit('second')
+  assert.equal(form.status, '', 'reverting to persisted text clears unsaved feedback')
+  assert.equal(form.timers.size, 0)
+  form.cleanup()
+})
 
 test('draft guard covers debounce, failed saves and retry; clears on persistence and unmount', async () => {
   const form = await draft()

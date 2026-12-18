@@ -186,6 +186,18 @@ html:has(.admin-console) { scroll-padding-block: 130px calc(var(--admin-draft-he
 .live-copy { font-size: clamp(19px, 2.1vw, 25px); }
 .live-section { margin-top: clamp(44px, 6vw, 80px); }
 @media (max-width: 760px) { .live-overview { grid-template-columns: 1fr; } }
+@media (max-width: 760px) {
+  /* Phone editing floor; inherit larger storefront text and keep its mirror in sync. */
+  .admin :is(input:not([type=hidden], [type=file], [type=checkbox]), textarea, select), .admin .live-grow {
+    font-size: max(16px, 1em) !important;
+  }
+}
+@media (pointer: coarse) {
+  /* Hit-area floors override the compact component styles only for touch. */
+  .admin .live-page :is(.admin-button, .admin-text, .live-faq-toggle) { min-width: 44px !important; min-height: 44px !important; }
+  .admin .live-page :is(.admin-actions, .live-faq-tools, .live-cell-tools, .live-table-side, .live-row-tools) { gap: 8px !important; flex-wrap: wrap; }
+  .admin .live-page .danger { margin-inline-start: 8px; }
+}
 @media (hover: hover) and (pointer: fine) {
   .admin-console .live-page :is(input:not([type=hidden], [type=file], [type=checkbox]), textarea):not(:focus):hover { border-color: var(--admin-copper); }
 }
