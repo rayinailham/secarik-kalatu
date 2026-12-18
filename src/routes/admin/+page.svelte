@@ -33,7 +33,7 @@ const complete = $derived(data.products.filter((product) => lanes.every((lane) =
   <div class="admin-panel-head">
     <div>
       <h2 id="todo-heading">Perlu dilengkapi</h2>
-      {#if data.products.length}<p class="muted">{complete} dari {data.products.length} produk lengkap · {taskCount} tugas tersisa</p>{/if}
+      {#if data.products.length}<p class="muted">{complete} dari {data.products.length} produk lengkap · {taskCount} tersisa</p>{/if}
     </div>
     {#if data.products.length}
       <div class="progress" aria-hidden="true"><span style:width={`${(complete / data.products.length) * 100}%`}></span></div>
