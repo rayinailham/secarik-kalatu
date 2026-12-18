@@ -214,3 +214,7 @@ html.lenis body {
   white-space: nowrap;
   border: 0;
 }
+
+/* a product card answers the press at once, before the next page arrives */
+a[data-product-card] { transition: transform 160ms var(--ease-out); }
+a[data-product-card]:active { transform: scale(0.98); }
