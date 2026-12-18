@@ -141,6 +141,8 @@ html:has(.admin-console) { scroll-padding-block: 130px calc(var(--admin-draft-he
 }
 .admin-console .live-page :is(h1, h2, .live-title) { color: inherit; font-family: 'Fraunces', var(--serif); font-weight: 400; letter-spacing: -0.022em; line-height: 1.1; text-wrap: balance; }
 .admin-console .live-page :is(h1, .live-title) { font-size: clamp(31px, 3.9vw, 48px); margin: 0 0 24px; }
+/* name and type are two fields; keep a word space between them like the web title */
+.admin-console .live-page .live-title { display: flex; flex-wrap: wrap; gap: 4px .25em; }
 .admin-console .live-page h2.live-summary { display: flex; gap: 12px; align-items: center; min-height: 44px; font-size: clamp(24px, 2.6vw, 30px); letter-spacing: -0.012em; }
 .live-summary > span { display: inline-block; rotate: 90deg; }
 .admin-console .live-page :is(input:not([type=hidden], [type=file], [type=checkbox]), textarea) {

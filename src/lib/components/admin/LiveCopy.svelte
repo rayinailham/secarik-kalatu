@@ -112,14 +112,14 @@ async function removeBullet(index) {
     {/each}
   </ul>
 {:else}
-  <p class="live-note">Belum ada poin. Di web tampil deskripsi Indonesia dari “Detail lain”.</p>
+  <p class="live-note">Belum ada poin. Di web tampil deskripsi dari “Detail lain”.</p>
 {/if}
 <button type="button" class="admin-button live-add" disabled={pending || bullets.length >= 20} onclick={() => addBullet(bullets.length)}>+ Tambah poin</button>
 
 <details id="description" class="live-more admin-section" bind:this={more}>
-  <summary>Detail lain <span class="muted">alamat, deskripsi, ukuran</span></summary>
+  <summary>Detail lain <span class="muted">alamat web, teks Google, urutan ukuran</span></summary>
   <div class="admin-stack">
-    <label>Slug
+    <label>Alamat web (slug)
       <input name="slug" bind:value={slug} oninput={() => slugTyped = true} required maxlength="80" pattern="[a-z0-9\-]+" autocomplete="off" autocapitalize="off" spellcheck="false" {...invalid('slug')} />
       {#if isNew}
         <small>Alamat produk di web: /p/{slug || '…'}. Terisi otomatis dari nama dan jenis.</small>
@@ -128,13 +128,13 @@ async function removeBullet(index) {
         {#if slug !== product.slug}<small class="field-error">Tautan baru: /p/{slug}</small>{/if}
       {/if}
     </label>
-    <label>Deskripsi (Indonesia)
+    <label>Deskripsi untuk Google & share link
       <textarea name="desc_id" rows="4" maxlength="4000" required defaultValue={product.desc_id} {...invalid('desc_id')}></textarea>
-      <small>Untuk Google dan pratinjau link. Tampil di halaman kalau belum ada poin.</small>
+      <small>Teks singkat yang muncul di hasil Google dan saat link produk dibagikan (WhatsApp, Instagram). Di halaman produk hanya tampil kalau poin kosong.</small>
     </label>
-    <label>Ukuran produk
+    <label>Urutan ukuran
       <input name="sizes" defaultValue={product.sizes.join(', ')} maxlength="360" {...invalid('sizes')} />
-      <small>Pisahkan dengan koma, misalnya S, M, L.</small>
+      <small>Opsional, tidak tampil di web. Dipakai tombol “Urutkan menurut size” di Available Pieces, misalnya S, M, L. Kosong = urut abjad/angka.</small>
     </label>
   </div>
 </details>
