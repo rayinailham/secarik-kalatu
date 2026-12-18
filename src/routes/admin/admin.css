@@ -44,7 +44,9 @@ html:has(.admin-drawer[open]) { overflow: hidden; }
 .admin-nav-group a { margin-left: 9px; }
 .admin-nav a { display: flex; align-items: center; min-height: 44px; padding: 7px 12px; border-radius: 6px; }
 .admin-nav :is([aria-current], .active) { background: #f3e8e1; color: var(--admin-copper); font-weight: 650; }
-.admin-content { padding-block: 22px max(88px, env(safe-area-inset-bottom)); }
+.admin-content { padding-block: 22px calc(var(--admin-draft-height, env(safe-area-inset-bottom)) + 24px); }
+html:has(.admin-console) { scroll-padding-block: 130px calc(var(--admin-draft-height, env(safe-area-inset-bottom)) + 16px); }
+.admin-console :is(input, textarea, select, [tabindex]) { scroll-margin-bottom: calc(var(--admin-draft-height, env(safe-area-inset-bottom)) + 16px); }
 .admin-console :is(h1,h2,h3) { margin: 0; color: var(--admin-ink); line-height: 1.25; font-weight: 650; }
 .admin-console h1 { font-size: 26px; }
 .admin-console h2 { font-size: 18px; }
@@ -62,11 +64,11 @@ html:has(.admin-drawer[open]) { overflow: hidden; }
 .admin-symbol { font-family: var(--admin-font); }
 .admin-button.danger, .admin .field-error { color: var(--admin-error); }
 .admin-button:disabled { opacity: .55; }
-.admin :is(input, textarea, select, button, a, summary):focus-visible { outline: 2px solid var(--admin-copper); outline-offset: 2px; }
+.admin :is(input, textarea, select, button, a, summary, [tabindex]):focus-visible { outline: 2px solid var(--admin-copper); outline-offset: 2px; }
 .admin :is(input:not([type=hidden], [type=file], [type=checkbox]), select, textarea) {
   width: 100%; min-width: 0; min-height: 44px; padding: 9px 10px; border: 1px solid var(--admin-field, #a8836b);
   border-radius: 6px; background: #fff; color: var(--admin-ink); font: 400 16px/1.4 var(--admin-font);
-  scroll-margin-block: 130px 110px;
+  scroll-margin-top: 130px;
 }
 .admin textarea { resize: vertical; }
 .admin :is(label, .field) { display: grid; gap: 4px; }
@@ -145,7 +147,8 @@ html:has(.admin-drawer[open]) { overflow: hidden; }
   font: inherit; color: inherit; letter-spacing: inherit; text-align: inherit; background: transparent;
   border: 1px dashed var(--admin-field); border-radius: 4px; padding: 0 4px; margin: 0; min-height: 0; width: 100%; resize: none;
 }
-.admin-console .live-page :is(input:not([type=hidden], [type=file], [type=checkbox]), textarea)::placeholder { color: #b9a9a3; opacity: 1; }
+.admin-console .live-page :is(input:not([type=hidden], [type=file], [type=checkbox]), textarea)::placeholder { color: #86706a; font-style: italic; opacity: 1; } /* 4.56:1 on #fffdfb, italic so hints never pass for real text */
+.admin-console .live-page :is(input:not([type=hidden], [type=file], [type=checkbox]), textarea):placeholder-shown { background: #fffdfb; }
 .admin-console .live-page :is(input:not([type=hidden], [type=file], [type=checkbox]), textarea):focus { border: 1px solid var(--admin-copper); background: #fffdfb; outline: none; }
 .admin-console .live-page :is(input:not([type=hidden], [type=file], [type=checkbox]), textarea)[aria-invalid=true] { border: 1px solid var(--admin-error); }
 .admin-console .live-page :is(.live-new, .live-more) :is(input, textarea) {

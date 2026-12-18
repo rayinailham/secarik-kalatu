@@ -144,7 +144,7 @@ details[open] > summary > span { transform: rotate(90deg); }
 .product__table { overflow-x: auto; margin-top: 24px; }
 /* equal columns; scrolls sideways on phones once they get narrower than 96px */
 table { width: 100%; min-width: calc(var(--cols) * 96px); table-layout: fixed; border-collapse: collapse; text-align: center; }
-th, td { padding: 16px; border: 1px solid var(--line); font-weight: 400; }
+th, td { padding: 16px; border: 1px solid var(--line); font-weight: 400; overflow-wrap: anywhere; }
 th { background: var(--bg-soft); }
 a, button, summary { transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out); }
 @media (hover: hover) and (pointer: fine) { a:hover, button:hover, summary:hover { opacity: 0.9; } }

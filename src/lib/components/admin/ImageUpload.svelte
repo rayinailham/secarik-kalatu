@@ -2,6 +2,7 @@
 // Picks photos and prepares them (crop, resize, WebP), then hands them to `onpick`, which uploads them to the draft.
 import { storefrontImages } from '$lib/data/storefront'
 import { cropView } from '$lib/crop'
+import { onDestroy } from 'svelte'
 import { useAdmin } from './context'
 
 /** @type {{ kind?: keyof typeof storefrontImages, multiple?: boolean, label: string, disabled?: boolean, onpick: (staged: import('./staged').Staged) => Promise<void> }} */
@@ -26,6 +27,11 @@ const frameHeight = $derived(frameWidth * 4 / 3)
 const view = $derived(crop ? cropView(crop.img.width, crop.img.height, frameWidth, frameHeight, zoom, panX, panY) : null)
 /** @type {{ id: number, x: number, y: number, panX: number, panY: number } | null} */
 let drag = null
+
+onDestroy(() => {
+  closeCrop(null)
+  if (picker) admin.dirty(picker, false)
+})
 
 /** Photos for the catalog are cropped to the web's 3:4 frame first. Resolves null when the file is skipped.
  * @param {File} file @param {ImageBitmap | HTMLImageElement} img @returns {Promise<HTMLCanvasElement | 'full' | null>} */
@@ -134,10 +140,11 @@ async function prepare(file) {
 /** @param {File[]} files */
 async function selected(files) {
   if (!files.length || busy) return
+  const input = picker
   busy = true
   failure = ''
   // leaving the page now would lose the photo
-  admin.dirty(picker, true)
+  admin.dirty(input, true)
   try {
     for (const [index, file] of files.entries()) {
       progress = `Menyiapkan ${file.name} (${index + 1}/${files.length})…`
@@ -149,10 +156,10 @@ async function selected(files) {
       }
     }
   } finally {
-    picker.value = ''
+    input.value = ''
     progress = ''
     busy = false
-    admin.dirty(picker, false)
+    admin.dirty(input, false)
   }
 }
 </script>

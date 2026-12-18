@@ -2,11 +2,13 @@
 import { afterNavigate, beforeNavigate } from '$app/navigation'
 import { page } from '$app/state'
 import { onDestroy, setContext } from 'svelte'
+import { SvelteSet } from 'svelte/reactivity'
 import { adminContext } from '$lib/components/admin/context'
 import './admin.css'
 
 const { children } = $props()
 const unsaved = new Set()
+const uploads = new SvelteSet()
 const login = $derived(page.route.id === '/admin/login')
 const route = $derived(page.route.id)
 const productRoute = $derived(route?.startsWith('/admin/products'))
@@ -27,10 +29,15 @@ let toast = $state(false)
 let timer = 0
 
 setContext(adminContext, {
+  get uploading() { return uploads.size },
   /** @param {HTMLElement} element @param {boolean} value */
   dirty(element, value) {
     if (value) unsaved.add(element)
     else unsaved.delete(element)
+    if (element.matches('input[type=file]')) {
+      if (value) uploads.add(element)
+      else uploads.delete(element)
+    }
   },
   saved() {
     toast = true
@@ -41,7 +48,7 @@ setContext(adminContext, {
 
 beforeNavigate(({ from, to, cancel, willUnload }) => {
   if (!unsaved.size || (!willUnload && from?.url.pathname === to?.url.pathname)) return
-  if (willUnload || !window.confirm('Foto masih diunggah. Tinggalkan halaman?')) cancel()
+  if (willUnload || !window.confirm('Perubahan belum tersimpan atau foto masih diproses. Tinggalkan halaman?')) cancel()
 })
 
 onDestroy(() => clearTimeout(timer))
@@ -49,12 +56,13 @@ onDestroy(() => clearTimeout(timer))
 /** @param {FocusEvent} event */
 function keepVisible(event) {
   const input = event.target
-  if (!(input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement)) return
+  if (!(input instanceof HTMLElement) || !input.matches('input, textarea, select, [tabindex]')) return
   if (input instanceof HTMLInputElement && ['file', 'checkbox', 'hidden'].includes(input.type)) return
   window.setTimeout(() => {
     if (document.activeElement !== input) return
     const bottom = (window.visualViewport?.height ?? innerHeight) + (window.visualViewport?.offsetTop ?? 0)
-    if (input.getBoundingClientRect().bottom > bottom - 84) input.scrollIntoView({ block: 'center', behavior: 'instant' })
+    const barHeight = parseFloat(getComputedStyle(input.closest('.admin') ?? input).getPropertyValue('--admin-draft-height')) || 0
+    if (input.getBoundingClientRect().bottom > bottom - barHeight - 16) input.scrollIntoView({ block: 'center', behavior: 'instant' })
   }, 360)
 }
 </script>
