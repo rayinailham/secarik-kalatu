@@ -13,10 +13,21 @@ let photoIndex = $state(0)
 /** @type {Product['variants'][number] | null} */
 let selectedVariant = $state(null)
 let animatePreview = $state(false)
+/** @type {Set<string>} */
+const preloadedPhotos = new Set()
 /** @type {HTMLUListElement | undefined} */
 let variants = $state()
 // Half-filled charts stay off the web until every cell has a value.
 const sizeChart = $derived(product.sizeChart?.rows.length && product.sizeChart.rows.every((row) => row.every((cell) => cell.trim())) ? product.sizeChart : null)
+
+/** @param {Product['variants'][number]} variant */
+function preloadPhoto(variant) {
+  if (!variant.photo || preloadedPhotos.has(variant.photo)) return
+  preloadedPhotos.add(variant.photo)
+  const image = new Image()
+  image.src = variant.photo
+  image.decode().catch(() => {})
+}
 
 /** @param {number} direction */
 function movePhoto(direction) {
@@ -88,7 +99,11 @@ useScrollMotion((reveal) => {
       <ul bind:this={variants} class="product__variants">
         {#each product.variants as variant (variant.id)}
           <li>
-            <button type="button" class="product__variant" aria-haspopup="dialog" onclick={(event) => {
+            <button type="button" class="product__variant" aria-haspopup="dialog"
+              onpointerenter={() => { if (matchMedia('(pointer: fine)').matches) preloadPhoto(variant) }}
+              onpointerdown={() => preloadPhoto(variant)}
+              onfocus={() => preloadPhoto(variant)}
+              onclick={(event) => {
               event.currentTarget.focus({ preventScroll: true })
               animatePreview = event.detail > 0
               selectedVariant = variant
@@ -110,7 +125,7 @@ useScrollMotion((reveal) => {
     {/if}
   </details>
   {#if selectedVariant}
-    <VariantPreview {product} {settings} variant={selectedVariant} animateOpen={animatePreview} onClose={() => selectedVariant = null} />
+    <VariantPreview {product} {settings} variant={selectedVariant} thumbnail={selectedVariant.thumbnail} animateOpen={animatePreview} onClose={() => selectedVariant = null} />
   {/if}
 </article>
 

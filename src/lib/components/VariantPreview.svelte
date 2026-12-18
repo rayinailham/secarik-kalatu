@@ -4,8 +4,20 @@ import { getContext, onMount } from 'svelte'
 import { orderMessage, whatsappLink } from '../contact'
 
 /** @typedef {Awaited<ReturnType<typeof import('../server/public-data').loadProducts>>[number]} Product */
-/** @type {{ product: Product, settings: import('../contact').Settings, variant: Product['variants'][number], animateOpen: boolean, onClose: () => void }} */
-const { product, settings, variant, animateOpen, onClose } = $props()
+/** @type {{ product: Product, settings: import('../contact').Settings, variant: Product['variants'][number], thumbnail: string | null, animateOpen: boolean, onClose: () => void }} */
+const { product, settings, variant, thumbnail, animateOpen, onClose } = $props()
+/** @type {string | null} */
+let decodedPhoto = $state(null)
+
+/** @param {Event & { currentTarget: HTMLImageElement }} event */
+async function showPhoto(event) {
+  const image = event.currentTarget
+  const src = variant.photo
+  try {
+    await image.decode()
+    decodedPhoto = src
+  } catch { /* Keep the thumbnail if the full photo fails. */ }
+}
 /** @type {() => import('lenis').default | null} */
 const getLenis = getContext('lenis')
 /** @type {HTMLDialogElement} */
@@ -80,7 +92,12 @@ onMount(() => {
   <h2 id="preview-title" class="visually-hidden">{title}, varian {variant.name}</h2>
   <button class="preview__close" type="button" aria-label="Tutup preview varian" onclick={(event) => close(event.detail === 0)}>×</button>
   <div bind:this={content} class="preview__content">
-    <ProductPhoto src={variant.photo} alt={`${title}, varian ${variant.name}`} width={900} height={1200} eager />
+    <div class="preview__photo" class:is-loaded={!!variant.photo && decodedPhoto === variant.photo}>
+      <ProductPhoto src={thumbnail} alt={`${title}, varian ${variant.name}`} width={900} height={1200} eager />
+      {#if variant.photo}
+        <img class="preview__full" src={variant.photo} alt="" aria-hidden="true" width="900" height="1200" decoding="async" onload={showPhoto} />
+      {/if}
+    </div>
     <p class="preview__caption">{variant.name}{#if variant.sizes.length}, size {variant.sizes.join(', ')}{/if}</p>
     {#if variant.status === 'available'}
     <a class="preview__order" href={whatsappLink(settings.whatsapp, orderMessage(settings.wa_template, title, variant.name))} target="_blank" rel="noopener noreferrer" aria-label={`I want this! Tanya ${title} varian ${variant.name} di WhatsApp`}>
@@ -105,8 +122,10 @@ onMount(() => {
 @starting-style { .preview.animate-open::backdrop { opacity: 0; } }
 .preview.is-closing::backdrop { opacity: 0; transition-duration: 140ms; }
 .preview__content { display: grid; justify-items: center; gap: 16px; max-width: 100%; }
-.preview__content > :global(:is(img, .photo-pending)) { width: auto; height: auto; max-width: 100%; max-height: min(90vh, calc(100dvh - 220px)); object-fit: contain; }
-.preview__content > :global(.photo-pending) { width: min(72vw, 420px, (100dvh - 220px) * 0.75); }
+.preview__photo { position: relative; width: min(900px, (100dvh - 220px) * 0.75, 90vh * 0.75); max-width: 100%; aspect-ratio: 3 / 4; }
+.preview__photo > :global(:is(img, .photo-pending)) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.preview__full { opacity: 0; transition: opacity 160ms ease-out; }
+.is-loaded > .preview__full { opacity: 1; }
 .preview__close { position: absolute; right: 16px; top: 12px; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; font-size: 36px; line-height: 1; background: var(--bg); color: var(--ink); border-radius: 50%; }
 .preview__order { display: flex; align-items: center; gap: 12px; min-height: 52px; }
 .preview__order svg { color: var(--wa); }
@@ -116,6 +135,6 @@ a, button { transition: transform 160ms var(--ease-out), opacity 160ms var(--eas
 .preview__close:focus-visible { outline-offset: -4px; }
 .preview__order:focus-visible { outline-color: var(--bg); }
 @media (hover: hover) and (pointer: fine) { a:hover, button:hover { opacity: 0.9; } }
-@media (prefers-reduced-motion: reduce) { a, button, .preview::backdrop { transition: none; } }
+@media (prefers-reduced-motion: reduce) { a, button, .preview::backdrop, .preview__full { transition: none; } }
 @media (prefers-reduced-transparency: reduce) { .preview::backdrop { background: var(--ink); backdrop-filter: none; } }
 </style>
