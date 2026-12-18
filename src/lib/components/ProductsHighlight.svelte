@@ -1,7 +1,7 @@
 <script>
 import Price from './Price.svelte'
 import ProductPhoto from './ProductPhoto.svelte'
-import { onMount } from 'svelte'
+import { onMount, tick } from 'svelte'
 import { gsap } from 'gsap'
 /** @type {{ title: string, intro?: string, products: Awaited<ReturnType<typeof import('../server/public-data').loadProducts>> }} */
 const { products, title, intro = '' } = $props()
@@ -11,77 +11,88 @@ import { motionQuery, useScrollMotion } from '../motion/useScrollMotion'
 let heading
 /** @type {HTMLUListElement} */
 let track
-/** @type {gsap.core.Tween | gsap.core.Timeline | undefined} */
+/** @type {gsap.core.Tween | undefined} */
 let motion
-/** @type {number | undefined} */
-let destination
-let wrapPending = false
+const position = { index: 0 }
+let destination = 0
+let step = 0
+let scrollTimer = 0
 let canScroll = $state(false)
 
 onMount(() => {
-  const measure = () => canScroll = track.scrollWidth - track.clientWidth > 2
+  const measure = () => {
+    const style = getComputedStyle(track)
+    const gap = parseFloat(style.columnGap)
+    step = (track.firstElementChild?.getBoundingClientRect().width ?? 0) + gap
+    // Measure a single set even when the copies are already in the grid.
+    canScroll = products.length * step - gap > track.clientWidth - 2 * parseFloat(style.paddingLeft) + 2
+  }
   const observer = new ResizeObserver(measure)
   observer.observe(track)
   measure()
   return () => {
     observer.disconnect()
+    clearTimeout(scrollTimer)
     stopMove()
   }
 })
 
-/** @param {HTMLElement} el */
-function finishMove(el) {
-  el.style.removeProperty('scroll-snap-type')
-  el.style.removeProperty('opacity')
-  motion = destination = undefined
-  wrapPending = false
+$effect(() => {
+  if (canScroll) tick().then(recenter)
+})
+
+// Some touch browsers finish snapping without dispatching scrollend.
+function onScroll() {
+  clearTimeout(scrollTimer)
+  if (!motion) scrollTimer = window.setTimeout(recenter, 100)
+}
+
+function recenter() {
+  if (!track || !canScroll || motion) return
+  const count = products.length
+  const index = Math.round(track.scrollLeft / step)
+  const first = index % count
+  // Back from a trailing copy: put the focused original in that same visible slot.
+  const focused = Array.from(track.children).findIndex((card) => card === document.activeElement?.parentElement)
+  const acrossSeam = focused >= 0 && focused < first && (count + focused - first) * step < track.clientWidth
+  const target = acrossSeam ? first : count + first
+  if (target !== index) track.scrollLeft = target * step
 }
 
 /** @param {number} direction @param {MouseEvent} event */
 function move(direction, event) {
   const el = track
-  if (!canScroll || !el.firstElementChild) return
-  const step = el.firstElementChild.getBoundingClientRect().width + parseFloat(getComputedStyle(el).columnGap)
-  const end = el.scrollWidth - el.clientWidth
-  const from = destination ?? el.scrollLeft
-  const atEnd = from >= end - 2
-  const wrap = direction > 0 ? atEnd : from <= 2
-  const index = atEnd ? Math.ceil((end - 2) / step) : Math.round(from / step)
-  const left = wrap ? (direction > 0 ? 0 : end) : gsap.utils.clamp(0, end, (index + direction) * step)
+  if (!canScroll) return
+  if (!motion) position.index = el.scrollLeft / step
+  destination = (motion ? destination : Math.round(position.index)) + direction
   motion?.kill()
+  // Keep rapid clicks moving in the requested direction even beyond a full set.
+  const wrap = gsap.utils.wrap(products.length, 2 * products.length)
   if (event.detail === 0 || !window.matchMedia(motionQuery).matches) {
-    finishMove(el)
-    el.scrollTo({ left, behavior: 'instant' })
+    el.scrollLeft = wrap(destination) * step
+    finishMove()
     return
   }
 
-  destination = left
   el.style.scrollSnapType = 'none'
-  if (wrap || wrapPending) {
-    wrapPending = true
-    motion = gsap.timeline({ onComplete: () => finishMove(el) })
-      .to(el, { opacity: 0, duration: 0.14, ease: 'power1.in' })
-      .call(() => {
-        el.scrollTo({ left, behavior: 'instant' })
-        wrapPending = false
-      })
-      .to(el, { opacity: 1, duration: 0.18, ease: 'power1.out' })
-  } else {
-    el.style.removeProperty('opacity')
-    motion = gsap.to(el, {
-      scrollLeft: left, duration: 0.42,
-      ease: 'power3.inOut',
-      onComplete: () => finishMove(el),
-    })
-  }
+  motion = gsap.to(position, {
+    index: destination, duration: 0.42,
+    ease: 'power3.inOut',
+    onUpdate: () => { el.scrollLeft = wrap(position.index) * step },
+    onComplete: finishMove,
+  })
+}
+
+function finishMove() {
+  motion = undefined
+  recenter()
+  track.style.removeProperty('scroll-snap-type')
 }
 
 function stopMove() {
   if (!motion) return
-  const el = track
   motion.kill()
-  el.scrollTo({ left: destination, behavior: 'instant' })
-  finishMove(el)
+  finishMove()
 }
 
 useScrollMotion((reveal) => {
@@ -90,7 +101,8 @@ useScrollMotion((reveal) => {
   const carousel = el.parentElement
   if (!carousel) return
   const { left, right } = el.getBoundingClientRect()
-  const cards = Array.from(el.children).filter((card) => {
+  // Animate inside the snap targets so the browser doesn't follow the reveal.
+  const cards = Array.from(el.querySelectorAll('a')).filter((card) => {
     const rect = card.getBoundingClientRect()
     return rect.right > left && rect.left < right
   })
@@ -107,15 +119,19 @@ useScrollMotion((reveal) => {
   {#if intro}<p class="highlights__intro">{intro}</p>{/if}
   <div class="highlights__carousel">
     <button type="button" class="highlights__arrow" aria-label="Produk sebelumnya" aria-controls="highlights-track" disabled={!canScroll} onclick={(event) => move(-1, event)}>‹</button>
-    <ul id="highlights-track" bind:this={track} class="highlights__track" aria-label="Pilihan produk">
-      {#each products as product (product.slug)}
-        <li>
-          <a class="highlights__card" data-product-card="carousel" href={`/p/${product.slug}`}>
-            <ProductPhoto src={product.thumbnails[0]} alt="" />
-            <span class="highlights__caption">{product.name} {product.type}</span>
-            {#if product.priceText}<span class="card-price"><Price now={product.priceText} old={product.priceOldText} /></span>{/if}
-          </a>
-        </li>
+    <ul id="highlights-track" bind:this={track} class="highlights__track" aria-label="Pilihan produk"
+      onscroll={onScroll} onfocusin={recenter} onpointerdown={stopMove} onwheel={stopMove}>
+      <!-- Originals come first in the DOM for return focus. Grid order puts them in the middle. -->
+      {#each canScroll ? [0, -1, 1] : [0] as copy (copy)}
+        {#each products as product (product.slug)}
+          <li style:order={copy} aria-hidden={copy ? 'true' : undefined}>
+            <a class="highlights__card" data-product-card="carousel" href={`/p/${product.slug}`} tabindex={copy ? -1 : undefined}>
+              <ProductPhoto src={product.thumbnails[0]} alt="" />
+              <span class="highlights__caption">{product.name} {product.type}</span>
+              {#if product.priceText}<span class="card-price"><Price now={product.priceText} old={product.priceOldText} /></span>{/if}
+            </a>
+          </li>
+        {/each}
       {/each}
     </ul>
     <button type="button" class="highlights__arrow" aria-label="Produk berikutnya" aria-controls="highlights-track" disabled={!canScroll} onclick={(event) => move(1, event)}>›</button>
@@ -130,14 +146,15 @@ h2 { margin: 0 0 clamp(32px, 5vw, 64px); text-align: center; }
 .highlights__carousel { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: clamp(4px, 2vw, 28px); }
 .highlights__track { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 48px) / 3); column-gap: 24px; list-style: none; margin: 0; padding: 6px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 6px; scrollbar-width: none; }
 .highlights__track::-webkit-scrollbar { display: none; }
-.highlights__track li { min-width: 0; scroll-snap-align: start; }
+.highlights__track li { min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
 .highlights__card { display: block; container-type: inline-size; text-align: center; transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out); }
+.highlights__card:global([style*="opacity"]) { transition: none; }
 a > :global(:is(img, .photo-pending)) { width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; background: var(--bg-soft); }
 /* one line, same size for every card: 7cqi fits the longest name ("Emmy Embroidered Mirror Charm", 13.86em) */
 .highlights__caption { display: block; margin-top: 20px; font-size: min(clamp(20px, 2.4vw, 28px), 7cqi); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .highlights__arrow { width: 44px; height: 44px; padding: 0; font-size: 48px; line-height: 1; transition: transform 120ms var(--ease-out); }
 .highlights__arrow:focus-visible { opacity: 1 !important; }
-.highlights__arrow:disabled { opacity: 0.4; }
+.highlights__arrow:disabled { visibility: hidden; }
 @media (hover: hover) and (pointer: fine) { a:hover, button:enabled:hover { opacity: 0.9; } }
 @media (max-width: 600px) {
   .highlights { padding-inline: 8px; }
