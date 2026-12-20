@@ -4,6 +4,7 @@ import { splitHowToOrderFaq } from '$lib/faq'
 import { HERO_SRC, HERO_SRCSET } from '$lib/hero'
 import { EMAIL, SOCIALS, WA_NUMBER } from '$lib/data/contact'
 import { checked, database, photoUrl } from './db'
+import { parsePublicFaqMedia } from './faq-media'
 
 const fallback = {
   whatsapp: WA_NUMBER,
@@ -45,7 +46,13 @@ export async function loadProducts(slug) {
 }
 
 export async function loadFaq() {
-  return checked(await database().from('faq').select('id, title, body').order('sort').order('id'))
+  const rows = checked(await database().from('faq').select('id, title, body, media').order('sort').order('id'))
+  return rows.map((row) => ({
+    id: /** @type {string} */ (row.id),
+    title: /** @type {string} */ (row.title),
+    body: /** @type {string} */ (row.body),
+    media: parsePublicFaqMedia(row.media),
+  }))
 }
 
 /**

@@ -2,7 +2,7 @@
 import SocialLinks from './SocialLinks.svelte'
 
 // Hero (Canva page 1, section 1): full-bleed fabric photo, static Kalatu logo + tagline on top,
-// promise + pillars + socials at the bottom. Only typography has a brief, subtle entrance.
+// promise + pillars + socials at the bottom. Only the photo fades in gently on entry.
 /** @type {{ settings: import('../contact').Settings, store: Awaited<ReturnType<typeof import('../server/public-data').loadStorefront>> }} */
 const { settings, store } = $props()
 </script>
@@ -33,13 +33,13 @@ const { settings, store } = $props()
         alt="Kalatu"
       />
       <span class="visually-hidden">secarik.kalatu: </span>
-      <span class="hero__tagline" data-hero-text style:--hero-delay="0ms">{store.tagline}</span>
+      <span class="hero__tagline">{store.tagline}</span>
     </h1>
   </div>
 
   <div class="hero__bottom">
-    <p class="hero__lede" data-hero-text style:--hero-delay="50ms">{store.lede}</p>
-    <p class="hero__pillars" data-hero-text style:--hero-delay="100ms">{store.pillar1} <span aria-hidden="true">|</span> {store.pillar2} <span aria-hidden="true">|</span> {store.pillar3}</p>
+    <p class="hero__lede">{store.lede}</p>
+    <p class="hero__pillars">{store.pillar1} <span aria-hidden="true">|</span> {store.pillar2} <span aria-hidden="true">|</span> {store.pillar3}</p>
     <div class="hero__socials"><SocialLinks {settings} /></div>
   </div>
 </section>
@@ -156,18 +156,16 @@ const { settings, store } = $props()
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-hero-text] {
-    animation: hero-text-enter 360ms var(--ease-out) var(--hero-delay, 0ms) backwards;
+  .hero__media img {
+    animation: hero-photo-enter 680ms var(--ease-out) both;
   }
 }
-@keyframes hero-text-enter {
+@keyframes hero-photo-enter {
   from {
     opacity: 0;
-    transform: translateY(5px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 

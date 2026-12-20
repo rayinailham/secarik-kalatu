@@ -2,6 +2,7 @@ import { error, isHttpError, json } from '@sveltejs/kit'
 import { removePhotos } from '$lib/server/admin-data'
 import { checked, database } from '$lib/server/db'
 import { deleteDraft, draftJson, loadDraft, saveDraft, validKey } from '$lib/server/drafts'
+import { discardStagedGuideMedia } from '$lib/server/faq-media'
 import { photoPaths, readTicket, storeFiles } from '$lib/server/upload'
 
 /** Photos uploaded for a draft that never got published. @param {FormData} form */
@@ -34,7 +35,17 @@ export async function POST({ request, url }) {
     if (data.discard === true) {
       const draft = await loadDraft(db, key)
       await deleteDraft(db, key)
-      if (draft) await removePhotos(db, draftUploads(draft.form))
+      if (draft) {
+        await removePhotos(db, draftUploads(draft.form))
+        if (key === 'faq') {
+          try {
+            await discardStagedGuideMedia(db, draftJson(draft.form, 'draft'))
+          } catch {
+            // shortcut: the draft is already discarded; unclaimed files can be removed during storage maintenance.
+            console.warn('FAQ draft discarded; media cleanup did not complete.')
+          }
+        }
+      }
       // A product that was never published only lived in its draft: its uploads folder goes too.
       if (key.startsWith('product:')) {
         const id = key.slice(8)

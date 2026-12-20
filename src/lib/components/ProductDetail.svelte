@@ -1,6 +1,7 @@
 <script>
 import { whatsappLink } from '../contact'
 import { deriveVariantSizes, filterAndSortVariants } from '../variant-filter'
+import GalleryPreview from './GalleryPreview.svelte'
 import Price from './Price.svelte'
 import ProductPhoto from './ProductPhoto.svelte'
 import VariantPreview from './VariantPreview.svelte'
@@ -11,15 +12,21 @@ const { product, settings } = $props()
 const title = $derived(`${product.name} ${product.type}`)
 let photoIndex = $state(0)
 let filterMode = $state('all')
+let galleryOpen = $state(false)
+let animateGallery = $state(false)
 /** @type {Product['variants'][number] | null} */
 let selectedVariant = $state(null)
 let animatePreview = $state(false)
 /** @type {Set<string>} */
 const preloadedPhotos = new Set()
+const photos = $derived(product.photos ?? [])
+const dimensions = $derived(product.dimensions ?? [])
+const activePhoto = $derived(photos[photoIndex] || null)
+const variants = $derived(product.variants ?? [])
 // Half-filled charts stay off the web until every cell has a value.
 const sizeChart = $derived(product.sizeChart?.rows.length && product.sizeChart.rows.every((row) => row.every((cell) => cell.trim())) ? product.sizeChart : null)
-const availableSizes = $derived(typeof deriveVariantSizes === 'function' ? deriveVariantSizes(product.variants ?? [], product.sizes ?? []) : [])
-const visibleVariants = $derived(/** @type {Product['variants']} */ (typeof filterAndSortVariants === 'function' ? filterAndSortVariants(product.variants ?? [], filterMode) : (product.variants ?? [])))
+const availableSizes = $derived(typeof deriveVariantSizes === 'function' ? deriveVariantSizes(variants, product.sizes ?? []) : [])
+const visibleVariants = $derived(/** @type {Product['variants']} */ (typeof filterAndSortVariants === 'function' ? filterAndSortVariants(variants, filterMode) : variants))
 
 /** @param {Product['variants'][number]} variant */
 function preloadPhoto(variant) {
@@ -32,7 +39,8 @@ function preloadPhoto(variant) {
 
 /** @param {number} direction */
 function movePhoto(direction) {
-  const count = product.photos.length
+  const count = photos.length
+  if (!count) return
   photoIndex = (photoIndex + direction + count) % count
 }
 </script>
@@ -41,15 +49,38 @@ function movePhoto(direction) {
   <a href="/#catalog" data-sveltekit-keepfocus class="product__back">‹ Catalog</a>
   <div class="product__overview">
     <div class="product__gallery" role="group" aria-label={`Foto ${title}`}>
-      {#if product.photos.length > 1}
-        <button type="button" aria-label="Foto sebelumnya" onclick={() => movePhoto(-1)}>‹</button>
+      {#if photos.length > 1}
+        <button type="button" class="product__arrow product__arrow--prev" aria-label="Foto sebelumnya" onclick={() => movePhoto(-1)}>‹</button>
       {/if}
-      <span class="product__photo">
-        <ProductPhoto src={product.photos[photoIndex]} alt={`${title}, foto ${photoIndex + 1}`} {...product.dimensions[photoIndex]} eager />
-      </span>
-      {#if product.photos.length > 1}
-        <button type="button" aria-label="Foto berikutnya" onclick={() => movePhoto(1)}>›</button>
-        <span class="visually-hidden" aria-live="polite">Foto {photoIndex + 1} dari {product.photos.length}</span>
+      <div class="product__photo">
+        {#if activePhoto}
+          <button
+            type="button"
+            class="product__photo-btn"
+            aria-haspopup="dialog"
+            aria-label={`Perbesar foto ${title}, foto ${photoIndex + 1}`}
+            onclick={(event) => {
+              event.currentTarget.focus({ preventScroll: true })
+              animateGallery = event.detail > 0
+              galleryOpen = true
+            }}
+          >
+            <ProductPhoto src={activePhoto} alt={`${title}, foto ${photoIndex + 1}`} {...(dimensions[photoIndex] ?? {})} eager />
+            <span class="product__zoom-hint" aria-hidden="true">
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="8.5" cy="8.5" r="5.5" />
+                <path d="m12.8 12.8 4.2 4.2" />
+                <path d="M8.5 6.2v4.6M6.2 8.5h4.6" />
+              </svg>
+            </span>
+          </button>
+        {:else}
+          <ProductPhoto src={null} alt={`${title}, foto ${photoIndex + 1}`} eager />
+        {/if}
+      </div>
+      {#if photos.length > 1}
+        <button type="button" class="product__arrow product__arrow--next" aria-label="Foto berikutnya" onclick={() => movePhoto(1)}>›</button>
+        <span class="visually-hidden" aria-live="polite">Foto {photoIndex + 1} dari {photos.length}</span>
       {/if}
     </div>
     <div class="product__copy">
@@ -90,32 +121,46 @@ function movePhoto(direction) {
     </details>
   {/if}
 
-  <details class="product__section" open>
-    <summary><span aria-hidden="true">›</span> Available Pieces</summary>
-    {#if product.variants.length}
+  <section class="product__section" aria-labelledby="available-pieces-heading">
+    <h2 id="available-pieces-heading" class="product__section-heading">Available Pieces</h2>
+    {#if variants.length}
       <div class="product__variants-bar">
-        <div class="product__filters" role="group" aria-label="Urutkan dan saring varian">
-          <button
-            type="button"
-            class="product__filter"
-            aria-pressed={filterMode === 'all'}
-            onclick={() => filterMode = 'all'}
-          >All</button>
-          <button
-            type="button"
-            class="product__filter"
-            aria-pressed={filterMode === 'az'}
-            onclick={() => filterMode = 'az'}
-          >A–Z</button>
-          {#each availableSizes as size (size)}
+        <p class="product__count" aria-live="polite">
+          {#if visibleVariants.length === variants.length}
+            {variants.length} {variants.length === 1 ? 'piece' : 'pieces'}
+          {:else}
+            {visibleVariants.length} of {variants.length} pieces
+          {/if}
+        </p>
+        <div class="product__filters">
+          <div class="product__filter-group" role="group" aria-label="Urutkan varian">
             <button
               type="button"
               class="product__filter"
-              aria-pressed={filterMode === `size:${size}`}
-              aria-label={`Size ${size}`}
-              onclick={() => filterMode = `size:${size}`}
-            >{size}</button>
-          {/each}
+              aria-pressed={filterMode === 'all'}
+              onclick={() => filterMode = 'all'}
+            >All</button>
+            <button
+              type="button"
+              class="product__filter"
+              aria-pressed={filterMode === 'az'}
+              onclick={() => filterMode = 'az'}
+            >Name A–Z</button>
+          </div>
+          {#if availableSizes.length}
+            <div class="product__filter-group product__filter-group--sizes" role="group" aria-labelledby="size-filter-label">
+              <span id="size-filter-label" class="product__filter-label">Size</span>
+              {#each availableSizes as size (size)}
+                <button
+                  type="button"
+                  class="product__filter"
+                  aria-pressed={filterMode === `size:${size}`}
+                  aria-label={`Size ${size}`}
+                  onclick={() => filterMode = `size:${size}`}
+                >{size}</button>
+              {/each}
+            </div>
+          {/if}
         </div>
       </div>
       {#if visibleVariants.length}
@@ -152,7 +197,20 @@ function movePhoto(direction) {
         <a class="product__contact" href={whatsappLink(settings.whatsapp, `hai kak! aku mau tanya soal ${title}`)} target="_blank" rel="noopener noreferrer">Tanya MinKala</a>
       </div>
     {/if}
-  </details>
+  </section>
+
+  {#if galleryOpen && activePhoto}
+    <GalleryPreview
+      {title}
+      {photos}
+      {dimensions}
+      initialIndex={photoIndex}
+      animateOpen={animateGallery}
+      onIndexChange={(index) => photoIndex = index}
+      onClose={() => galleryOpen = false}
+    />
+  {/if}
+
   {#if selectedVariant}
     <VariantPreview {product} {settings} variant={selectedVariant} thumbnail={selectedVariant.thumbnail} animateOpen={animatePreview} onClose={() => selectedVariant = null} />
   {/if}
@@ -164,11 +222,31 @@ function movePhoto(direction) {
 .product__back { display: inline-flex; min-height: 44px; align-items: center; margin-bottom: clamp(24px, 5vw, 64px); font-size: 22px; }
 .product__overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 72px); align-items: start; }
 .product__gallery { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; }
-.product__photo { grid-column: 2; grid-row: 1; }
-.product__photo > :global(:is(img, .photo-pending)), .product__variant > :global(:is(img, .photo-pending)) { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: var(--bg-soft); }
-.product__gallery > button { grid-row: 1; width: 44px; height: 44px; padding: 0; font-size: 48px; line-height: 1; }
-.product__gallery > button:first-child { grid-column: 1; }
-.product__gallery > button:nth-of-type(2) { grid-column: 3; }
+.product__photo { grid-column: 2; grid-row: 1; position: relative; }
+.product__photo-btn { display: block; position: relative; width: 100%; padding: 0; border: 0; background: none; }
+.product__photo-btn:active { transform: scale(0.985); }
+.product__photo-btn > :global(:is(img, .photo-pending)),
+.product__photo > :global(:is(img, .photo-pending)),
+.product__variant > :global(:is(img, .photo-pending)) { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: var(--bg-soft); }
+.product__zoom-hint {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  opacity: 0.78;
+  pointer-events: none;
+  transition: opacity 160ms var(--ease-out);
+}
+.product__arrow { grid-row: 1; width: 44px; height: 44px; padding: 0; font-size: 48px; line-height: 1; }
+.product__arrow--prev { grid-column: 1; }
+.product__arrow--next { grid-column: 3; }
 h1 { margin: 0 0 24px; }
 .product__copy { font-size: clamp(19px, 2.1vw, 25px); }
 .product__copy ul { margin: 0; padding-left: 1.15em; }
@@ -176,12 +254,59 @@ h1 { margin: 0 0 24px; }
 .product__copy p { margin: 0; }
 .product__copy .product__price { margin: -14px 0 16px; }
 .product__section { margin-top: clamp(48px, 7vw, 88px); }
+.product__section-heading {
+  margin: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-family: "Fraunces", var(--serif);
+  font-weight: 400;
+  font-size: clamp(24px, 2.6vw, 30px);
+  letter-spacing: -0.012em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
 summary { display: flex; gap: 12px; align-items: center; min-height: 44px; list-style: none; cursor: pointer; }
 summary::-webkit-details-marker { display: none; }
 summary > span { display: inline-block; transition: transform 180ms var(--ease-out); }
 details[open] > summary > span { transform: rotate(90deg); }
-.product__variants-bar { display: flex; justify-content: flex-end; margin-top: 16px; }
-.product__filters { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.product__variants-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-top: 16px;
+}
+.product__count {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 15px;
+  line-height: 1.3;
+}
+.product__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px 16px;
+}
+.product__filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.product__filter-group--sizes {
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+}
+.product__filter-label {
+  color: var(--ink-soft);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
 .product__filter {
   display: inline-flex;
   align-items: center;
@@ -214,14 +339,22 @@ table { width: 100%; min-width: calc(var(--cols) * 96px); table-layout: fixed; b
 th, td { padding: 16px; border: 1px solid var(--line); font-weight: 400; overflow-wrap: anywhere; }
 th { background: var(--bg-soft); }
 a, button, summary { transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out); }
-@media (hover: hover) and (pointer: fine) { a:hover, button:hover, summary:hover { opacity: 0.9; } }
+@media (hover: hover) and (pointer: fine) {
+  a:hover, button:hover, summary:hover { opacity: 0.9; }
+  .product__photo-btn:hover .product__zoom-hint,
+  .product__photo-btn:focus-visible .product__zoom-hint { opacity: 1; }
+}
 @media (max-width: 700px) {
   .product__overview { grid-template-columns: 1fr; }
   .product__gallery { max-width: 480px; width: 100%; margin: 0 auto; }
-  .product__variants-bar { justify-content: flex-start; }
+  .product__variants-bar { align-items: flex-start; }
   .product__filters { justify-content: flex-start; }
+  .product__filter-group--sizes { padding-left: 0; border-left: 0; }
   .product__variants { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 14px; }
   .product__variant { font-size: 18px; }
 }
-@media (prefers-reduced-motion: reduce) { a, button, summary, summary > span { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  a, button, summary, summary > span, .product__zoom-hint, .product__filter { transition: none; }
+  .product__photo-btn:active { transform: none; }
+}
 </style>

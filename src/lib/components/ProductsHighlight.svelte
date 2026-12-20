@@ -96,7 +96,7 @@ function stopMove() {
 }
 
 useScrollMotion((reveal) => {
-  reveal([heading], { y: 0, duration: 0.35 })
+  reveal([heading], { start: 88, y: 0, duration: 0.48 })
   const el = track
   const carousel = el.parentElement
   if (!carousel) return
@@ -107,7 +107,7 @@ useScrollMotion((reveal) => {
     return rect.right > left && rect.left < right
   })
   reveal(cards, {
-    trigger: carousel, start: 92, x: 0, y: 0, duration: 0.35, stagger: 0,
+    trigger: carousel, start: 86, x: 0, y: 0, duration: 0.5, stagger: 0.07,
     fade: carousel.querySelectorAll('.highlights__arrow'),
   })
   return stopMove

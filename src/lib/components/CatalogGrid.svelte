@@ -11,8 +11,8 @@ let heading
 let grid
 
 useScrollMotion((reveal) => {
-  reveal([heading], { y: 0, duration: 0.35 })
-  reveal(grid.children, { start: 92, x: 0, y: 0, duration: 0.35, batch: 3, stagger: 0 })
+  reveal([heading], { start: 88, y: 0, duration: 0.48 })
+  reveal(grid.children, { start: 86, x: 0, y: 0, duration: 0.5, batch: 3, stagger: 0.07 })
 })
 </script>
 

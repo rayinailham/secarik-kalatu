@@ -2,15 +2,18 @@
 import { whatsappLink } from '$lib/contact'
 import { faqPlainSummary } from '$lib/faq'
 import FaqBody from '$lib/components/FaqBody.svelte'
+import GuideMedia from '$lib/components/GuideMedia.svelte'
 
 /** @type {{ data: import('./$types').PageData }} */
 const { data } = $props()
 const guide = $derived(data.guide)
 const store = $derived(data.storefront)
 const heading = $derived(guide?.title.trim() || 'How To Order')
-const hasContent = $derived(Boolean(guide?.body?.trim()))
+const media = $derived(guide?.media ?? [])
+const hasBody = $derived(Boolean(guide?.body?.trim()))
+const hasContent = $derived(hasBody || media.length > 0)
 const description = $derived(
-  (hasContent && guide ? faqPlainSummary(guide.body) : '') || store.description
+  (hasBody && guide ? faqPlainSummary(guide.body) : '') || store.description
 )
 const canonical = 'https://secarik-kalatu.vercel.app/how-to-order'
 const socialImage = $derived(new URL(store.og.src ?? '/og.jpg', canonical).href)
@@ -36,9 +39,14 @@ const socialImage = $derived(new URL(store.og.src ?? '/og.jpg', canonical).href)
   <a href="/#catalog" data-sveltekit-keepfocus class="guide__back">‹ Catalog</a>
   <h1 id="guide-heading" tabindex="-1">{heading}</h1>
   {#if hasContent && guide}
-    <div class="guide__body">
-      <FaqBody body={guide.body} anchorBase="/" />
-    </div>
+    {#if hasBody}
+      <div class="guide__body">
+        <FaqBody body={guide.body} anchorBase="/" />
+      </div>
+    {/if}
+    {#if media.length}
+      <GuideMedia items={media} title={heading} />
+    {/if}
   {:else}
     <div class="guide__empty">
       <p>Panduan pemesanan belum tersedia. Silakan hubungi kami lewat WhatsApp atau lihat katalog produk.</p>

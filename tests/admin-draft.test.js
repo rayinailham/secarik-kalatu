@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { catalogList, faqList, idList, photoList, sizeList, sortChanges, variantList } from '../src/lib/admin-draft.js'
+import { catalogList, faqList, faqMediaList, idList, photoList, sizeList, sortChanges, variantList } from '../src/lib/admin-draft.js'
 
 const a = '00000000-0000-4000-8000-00000000000a'
 const b = '00000000-0000-4000-8000-00000000000b'
@@ -31,6 +31,13 @@ test('photos are saved ids or new tickets, never both', () => {
 
 test('faq and catalog drafts', () => {
   assert.deepEqual(faqList([{ id: null, title: ' Q ', body: 'A' }]), [{ id: null, title: 'Q', body: 'A' }])
+  assert.deepEqual(
+    faqList([{ id: a, title: ' How To Order ', body: 'Steps', media: [{ id: b, ticket: 't.x', caption: ' Video ' }] }]),
+    [{ id: a, title: 'How To Order', body: 'Steps', media: [{ id: b, ticket: 't.x', path: null, caption: 'Video' }] }]
+  )
+  assert.throws(() => faqMediaList([{ id: b, ticket: 't.x', path: `guide/${b}.webp` }]))
+  assert.throws(() => faqMediaList([{ id: b, path: 'https://evil.example/a.mp4' }]))
+  assert.throws(() => faqMediaList([{ id: b, ticket: 't.x', caption: 'x'.repeat(241) }]))
   assert.throws(() => faqList([{ id: null, title: 'Q', body: ' ' }]), /Jawaban 1/)
   assert.deepEqual(catalogList([{ id: a, published: true, highlight: false }]), [{ id: a, published: true, highlight: false }])
   assert.throws(() => catalogList([{ id: a, published: 'yes', highlight: false }]))

@@ -6,13 +6,26 @@ import { tick, untrack } from 'svelte'
 import DraftForm from '$lib/components/admin/DraftForm.svelte'
 import LiveFaqItem from '$lib/components/admin/LiveFaqItem.svelte'
 import { touch } from '$lib/components/admin/context'
+import { serializeDraftGuideMediaItem } from '$lib/faq-media'
 /** @type {{ data: import('./$types').PageData, form: import('./$types').ActionData }} */
 const { data, form } = $props()
 const FORM = 'faq-edit'
-/** @typedef {{ id: string | null, key: string, title: string, body: string }} Entry */
-const start = () => data.entries.map(({ id, title, body }) => /** @type {Entry} */ ({ id, key: id ?? crypto.randomUUID(), title, body }))
+/** @typedef {import('$lib/faq-media').EditableGuideMedia} EditableGuideMedia */
+/** @typedef {{ id: string | null, key: string, title: string, body: string, media: EditableGuideMedia[] }} Entry */
+const start = () => data.entries.map(({ id, title, body, media }) => /** @type {Entry} */ ({
+  id,
+  key: id ?? crypto.randomUUID(),
+  title,
+  body,
+  media: (media ?? []).map((item) => ({ ...item })),
+}))
 let entries = $state(untrack(start))
-const json = $derived(JSON.stringify(entries.map(({ id, title, body }) => ({ id, title, body }))))
+const json = $derived(JSON.stringify(entries.map(({ id, title, body, media }) => ({
+  id,
+  title,
+  body,
+  media: media.map(serializeDraftGuideMediaItem),
+}))))
 $effect(() => {
   json
   touch(FORM)
@@ -33,7 +46,7 @@ $effect.pre(() => {
 })
 
 async function add() {
-  entries.push({ id: null, key: crypto.randomUUID(), title: '', body: '' })
+  entries.push({ id: null, key: crypto.randomUUID(), title: '', body: '', media: [] })
   await tick()
   const questions = document.querySelectorAll('.live-faq-item textarea[data-question]')
   const last = questions[questions.length - 1]

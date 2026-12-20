@@ -5,8 +5,9 @@ import { tick, untrack } from 'svelte'
 import { isHowToOrderTitle } from '$lib/faq'
 import { grow } from './grow'
 import FaqBody from '../FaqBody.svelte'
+import GuideMediaEditor from './GuideMediaEditor.svelte'
 
-/** @type {{ entry: { id: string | null, title: string, body: string }, index: number, count: number, disabled?: boolean, onmove: (offset: number) => void, onremove: () => void }} */
+/** @type {{ entry: { id: string | null, title: string, body: string, media: import('$lib/faq-media').EditableGuideMedia[] }, index: number, count: number, disabled?: boolean, onmove: (offset: number) => void, onremove: () => void }} */
 let { entry = $bindable(), index, count, disabled = false, onmove, onremove } = $props()
 let open = $state(untrack(() => !entry.id))
 let editing = $state(untrack(() => !entry.id))
@@ -15,6 +16,7 @@ const uid = $props.id()
 let answer
 const label = $derived(entry.title.trim() || `pertanyaan ${index + 1}`)
 const isOrderGuide = $derived(isHowToOrderTitle(entry.title))
+const showMediaEditor = $derived(isOrderGuide || entry.media.length > 0)
 
 async function edit() {
   editing = true
@@ -32,6 +34,8 @@ async function edit() {
     </div>
     {#if isOrderGuide}
       <p class="live-note live-faq-guide-note">Entri ini tampil di halaman khusus <strong>/how-to-order</strong> dan tidak ditampilkan di daftar FAQ beranda. Pertahankan judul “How To Order” agar tautan navigasi tetap mengarah ke sini.</p>
+    {:else if entry.media.length}
+      <p class="live-note live-faq-guide-note">Media terlampir hanya tampil di halaman <strong>/how-to-order</strong> saat judul entri ini adalah “How To Order”.</p>
     {/if}
     <div id={`${uid}-answer`} class="live-faq-answer" hidden={!open}>
       <div hidden={!(editing || !entry.body.trim())}>
@@ -43,6 +47,9 @@ async function edit() {
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
         <div class="live-faq-preview" onclick={(event) => { event.preventDefault(); edit() }}><FaqBody body={entry.body} /></div>
         <button type="button" class="admin-button live-faq-edit" {disabled} onclick={edit}>Ubah jawaban</button>
+      {/if}
+      {#if showMediaEditor}
+        <GuideMediaEditor bind:items={entry.media} {disabled} />
       {/if}
     </div>
   </div>

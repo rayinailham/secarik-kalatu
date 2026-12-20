@@ -32,6 +32,22 @@ $effect(() => {
   }
 })
 
+const showBrand = $derived(!isHome || !overHero)
+
+/** @param {MouseEvent} event */
+function onBrandClick(event) {
+  if (!isHome || event.defaultPrevented || event.button !== 0 ||
+      event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const lenis = getLenis?.()
+  if (lenis) lenis.scrollTo(0, { immediate: reduced })
+  else window.scrollTo({ top: 0, behavior: reduced ? 'instant' : 'smooth' })
+  if (window.location.hash) {
+    pushState('/', page.state)
+  }
+}
+
 /** @param {MouseEvent} event */
 function onCatalogClick(event) {
   if (!isHome || event.defaultPrevented || event.button !== 0 ||
@@ -54,11 +70,17 @@ function onCatalogClick(event) {
 <header bind:this={header} class="site-header"
   class:home={isHome} class:sticky-home={isHome && stickyHome} class:over-hero={isHome && overHero}>
   <nav class="site-nav shell" aria-label="Navigasi utama">
-    {#if !isHome}
-      <a class="site-nav__brand" href="/" aria-label="secarik.kalatu, ke beranda">
-        <img src="/brand/logo-kalatu.webp" width="501" height="244" alt="" />
-      </a>
-    {/if}
+    <a
+      class="site-nav__brand"
+      class:is-hidden={!showBrand}
+      href="/"
+      aria-label="secarik.kalatu, ke beranda"
+      aria-hidden={!showBrand ? 'true' : undefined}
+      tabindex={!showBrand ? -1 : undefined}
+      onclick={onBrandClick}
+    >
+      <img src="/brand/logo-kalatu.webp" width="501" height="244" alt="" />
+    </a>
     <div class="site-nav__links">
       <a class="site-nav__link" href="/#catalog" data-sveltekit-keepfocus onclick={onCatalogClick}>Catalog</a>
       <a class="site-nav__link" href="/how-to-order" aria-current={isHowToOrder ? 'page' : undefined}>How to Order</a>
@@ -72,8 +94,9 @@ function onCatalogClick(event) {
   top: 0;
   z-index: 40;
   padding-top: env(safe-area-inset-top, 0px);
-  background: var(--bg);
+  background: var(--bg-soft);
   border-bottom: 1px solid var(--line);
+  transition: background-color 220ms var(--ease-out), border-color 220ms var(--ease-out);
 }
 .site-header.home {
   position: absolute;
@@ -86,13 +109,6 @@ function onCatalogClick(event) {
 .site-header.over-hero {
   background: transparent;
   border-bottom-color: transparent;
-}
-.over-hero .site-nav__link {
-  color: #fff;
-  text-shadow: 0 1px 3px #261c17, 0 0 6px #261c17, 0 0 12px rgba(38, 28, 23, 0.8);
-}
-.over-hero .site-nav__link:focus-visible {
-  outline-color: #fff;
 }
 .site-nav {
   display: flex;
@@ -109,35 +125,69 @@ function onCatalogClick(event) {
   min-width: 44px;
   min-height: 44px;
   flex: none;
-  transition: opacity 160ms var(--ease-out);
+  opacity: 0.9;
+  transition: opacity 220ms var(--ease-out), visibility 220ms var(--ease-out);
+}
+.site-nav__brand.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 .site-nav__brand img {
   width: auto;
-  height: 22px;
+  height: 20px;
 }
 .site-nav__links {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
-  gap: clamp(8px, 2.5vw, 24px);
+  gap: clamp(4px, 1.8vw, 18px);
   margin-inline-start: auto;
+  padding-inline: 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+.site-nav__links::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -18px -18px;
+  pointer-events: none;
+  background: radial-gradient(ellipse closest-side at center,
+    rgba(238, 229, 213, 0.94) 45%,
+    rgba(238, 229, 213, 0.86) 70%,
+    rgba(238, 229, 213, 0.42) 86%,
+    rgba(238, 229, 213, 0) 100%);
+  opacity: 0;
+  transition: opacity 220ms var(--ease-out);
+}
+.over-hero .site-nav__links::before {
+  opacity: 1;
+}
+.over-hero .site-nav__link {
+  color: #4b3b35;
+  text-shadow: 0 0 3px #f8f0df, 0 0 8px rgba(248, 240, 223, 0.8);
 }
 .site-nav__link {
   position: relative;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 44px;
   min-height: 44px;
-  padding-inline: 8px;
+  padding-inline: 10px;
   font-size: clamp(16px, 1.5vw, 18px);
   line-height: 1.2;
   white-space: nowrap;
   color: var(--ink);
-  transition: opacity 160ms var(--ease-out);
+  transition: color 180ms var(--ease-out), opacity 180ms var(--ease-out);
 }
 .site-nav__link[aria-current='page']::after {
   content: '';
   position: absolute;
-  left: 8px;
-  right: 8px;
+  left: 10px;
+  right: 10px;
   bottom: 9px;
   height: 1px;
   background: var(--ink);
@@ -147,13 +197,17 @@ function onCatalogClick(event) {
   .site-nav__link:hover {
     opacity: 0.72;
   }
-  .over-hero .site-nav__link:hover {
-    opacity: 1;
-    text-decoration: underline;
-    text-underline-offset: 4px;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .over-hero .site-nav__links {
+    background: var(--bg-soft);
+    border-color: var(--line);
   }
+  .over-hero .site-nav__links::before { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .site-header,
+  .site-nav__links::before,
   .site-nav__brand,
   .site-nav__link {
     transition: none;

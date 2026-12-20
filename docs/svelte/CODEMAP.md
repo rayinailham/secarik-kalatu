@@ -4,11 +4,11 @@ Supervisor map for agents. Roadmap and phase log: `PLAN.md`. Keep this file shor
 
 ## Public site
 - `src/routes/+layout.svelte` renders `PublicNav` (Catalog, How to Order) on public pages and `SiteFooter`; legacy product-link redirect and catalog/return navigation are preserved.
-- `src/routes/+page.svelte` home: static `HeroSection` (text-only entrance) → `ProductsHighlight` (carousel, `productsIntro`) → `CatalogGrid` (3 columns except narrow phones) → `FaqAccordion`.
-- `src/routes/p/[slug]` product page → `ProductDetail` (gallery, `Price`, bullets, size chart, customer sort/filter via `lib/variant-filter.js`) → `VariantPreview` (order via WhatsApp, `lib/contact.js`).
-- `src/routes/how-to-order` order guide: published FAQ entry identified by `lib/faq.js`; `partitionFaq` in public data separates it from home; shared `FaqBody` rewrites home anchors for the guide. Edit via admin FAQ.
+- `src/routes/+page.svelte` home: `HeroSection` (photo-only fade, static text) → `ProductsHighlight` (carousel, `productsIntro`) → `CatalogGrid` (3 columns except narrow phones) → `FaqAccordion`.
+- `src/routes/p/[slug]` product page → `ProductDetail` (gallery, `Price`, bullets, size chart, customer sort/filter via `lib/variant-filter.js`) → `GalleryPreview` (full photo modal) and `VariantPreview` (order via WhatsApp, `lib/contact.js`).
+- `src/routes/how-to-order` order guide: published FAQ entry identified by `lib/faq.js`; `partitionFaq` separates it from home; `FaqBody` rewrites home anchors; `GuideMedia` renders ordered images and videos. Edit via admin FAQ and `GuideMediaEditor` (signed direct uploads via `/admin/api/faq-media`, validated by `lib/server/faq-media*.js`).
 - Data: `lib/server/public-data.js` (Supabase publishable key, RLS = published only, ISR 60 s). Defaults/fallbacks: `lib/data/*.js` (`storefront.js` = every editable store text + admin labels).
-- Motion: `lib/motion/useLenis.js`, `useScrollMotion.js` (short opacity reveals); hero uses CSS text entrance.
+- Motion: `lib/motion/useLenis.js`, `useScrollMotion.js` (short staggered opacity reveals); hero uses CSS photo fade.
 
 ## Admin (`/admin/**`, guard in `src/hooks.server.js`, session in `lib/server/auth.js`)
 - Pages: `products` (Katalog), `products/[id]` (product; `new` redirects to `[uuid]?baru`), `faq`, `tampilan` (store texts/photos/carousel), `settings` (contact), `login`, `logout`, dashboard `+page`.
@@ -19,7 +19,7 @@ Supervisor map for agents. Roadmap and phase log: `PLAN.md`. Keep this file shor
 - Server writes: `lib/server/admin-data.js` (`mutation`, `saveOrder`, field errors), validators `lib/admin-draft.js`, service client `lib/server/db.js`.
 
 ## Database
-`supabase/migrations/0001…0005` (products, product_photos, variants, faq, settings, drafts). Applied live through the dashboard; never re-run seeds.
+`supabase/migrations/0001…0006` (products, product_photos, variants, faq, settings, drafts; guide media column and bucket). Applied live through the dashboard; never re-run seeds.
 
 ## Checks
 `npm run check` · `node --test` (tests/) · `npm run build`. Browser E2E scripts live in the session scratchpad and use throwaway "ZZ Uji" data only.

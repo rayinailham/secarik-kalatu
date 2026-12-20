@@ -1,6 +1,8 @@
 // Parsers for the admin drafts: each admin page keeps its edits in the browser and sends them as JSON on Simpan.
 // Everything here runs on the server on untrusted input; messages are shown to the owner.
 
+import { GUIDE_MEDIA_MAX_ITEMS, isSafeGuideMediaPath, normalizeCaption } from './faq-media.js'
+
 const uuid = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i
 const broken = 'Perubahan tidak terbaca. Muat ulang halaman lalu ulangi.'
 
@@ -86,15 +88,50 @@ export function variantList(value) {
   })
 }
 
-/** FAQ entries in their new order; `id: null` = new. @param {unknown} value */
+/** @typedef {{ id: string, ticket: string, path: null, caption: string } | { id: string, ticket: null, path: string, caption: string }} DraftFaqMediaItem */
+
+/**
+ * Guide media items in their new order: either a signed staged `ticket` or an existing `path`, never both.
+ * @param {unknown} value
+ * @param {string} [field]
+ * @returns {DraftFaqMediaItem[]}
+ */
+export function faqMediaList(value, field = 'faq') {
+  if (!Array.isArray(value) || value.length > GUIDE_MEDIA_MAX_ITEMS) {
+    throw new DraftError(field, `Maksimal ${GUIDE_MEDIA_MAX_ITEMS} media per panduan.`)
+  }
+  idList(value.map((row) => row?.id), field, GUIDE_MEDIA_MAX_ITEMS)
+  const seenPaths = new Set()
+  return value.map((row) => {
+    const caption = normalizeCaption(row?.caption)
+    if (caption === null) throw new DraftError(field, 'Keterangan media maksimal 240 karakter.')
+    const ticket = ticketOf(row?.ticket)
+    const hasPath = row?.path != null
+    if (Boolean(ticket) === hasPath) throw new DraftError(field, broken)
+    if (ticket) {
+      return { id: /** @type {string} */ (row.id), ticket, path: null, caption }
+    }
+    if (!isSafeGuideMediaPath(row.path) || seenPaths.has(row.path)) {
+      throw new DraftError(field, broken)
+    }
+    seenPaths.add(row.path)
+    return { id: /** @type {string} */ (row.id), ticket: null, path: row.path, caption }
+  })
+}
+
+/** FAQ entries in their new order; `id: null` = new. Preserves omitted `media` for legacy drafts. @param {unknown} value */
 export function faqList(value) {
   if (!Array.isArray(value) || value.length > 100) throw new DraftError('faq', broken)
   idList(value.map((row) => row?.id).filter((id) => id != null), 'faq')
-  return value.map((row, index) => ({
-    id: /** @type {string | null} */ (row.id ?? null),
-    title: text(row.title, `Pertanyaan ${index + 1}`, 160, 'faq'),
-    body: text(row.body, `Jawaban ${index + 1}`, 8000, 'faq'),
-  }))
+  return value.map((row, index) => {
+    const entry = {
+      id: /** @type {string | null} */ (row.id ?? null),
+      title: text(row.title, `Pertanyaan ${index + 1}`, 160, 'faq'),
+      body: text(row.body, `Jawaban ${index + 1}`, 8000, 'faq'),
+    }
+    if (row.media === undefined) return entry
+    return { ...entry, media: faqMediaList(row.media, 'faq') }
+  })
 }
 
 /** Catalog draft: products in order with their switches. @param {unknown} value */
