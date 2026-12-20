@@ -48,7 +48,7 @@ const { settings, store } = $props()
 .hero {
   position: relative;
   width: 100%;
-  height: calc(100dvh - var(--nav-height, 0px));
+  height: 100dvh;
   min-height: 500px;
   overflow: hidden;
   display: flex;
@@ -62,7 +62,7 @@ const { settings, store } = $props()
 
 @media (max-height: 500px) and (orientation: landscape) {
   .hero {
-    height: calc(100svh - var(--nav-height, 0px));
+    height: 100svh;
     min-height: 0;
   }
 }
@@ -106,7 +106,7 @@ const { settings, store } = $props()
     0 0 22px rgba(255, 255, 255, 0.75);
 }
 .hero__top {
-  padding-top: clamp(24px, 6vh, 84px);
+  padding-top: calc(var(--nav-height, 0px) + clamp(24px, 6vh, 84px));
 }
 .hero__bottom {
   padding-bottom: clamp(22px, 5vh, 52px);

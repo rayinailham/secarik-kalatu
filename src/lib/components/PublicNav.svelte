@@ -7,6 +7,30 @@ import { page } from '$app/state'
 const getLenis = getContext('lenis')
 const isHome = $derived(page.route.id === '/')
 const isHowToOrder = $derived(page.route.id === '/how-to-order')
+/** @type {HTMLElement | undefined} */
+let header = $state()
+let stickyHome = $state(false)
+let overHero = $state(true)
+
+$effect(() => {
+  const nav = header
+  if (!isHome || !nav) return
+  const hero = document.getElementById('hero')
+  if (!hero) return
+
+  // The server renders an absolute overlay; hydration keeps it sticky without taking up hero space.
+  overHero = hero.getBoundingClientRect().bottom > nav.offsetHeight
+  stickyHome = true
+  const observer = new IntersectionObserver(([entry]) => {
+    overHero = entry.isIntersecting
+  }, { rootMargin: `-${nav.offsetHeight}px 0px 0px 0px` })
+  observer.observe(hero)
+  return () => {
+    observer.disconnect()
+    stickyHome = false
+    overHero = true
+  }
+})
 
 /** @param {MouseEvent} event */
 function onCatalogClick(event) {
@@ -27,7 +51,8 @@ function onCatalogClick(event) {
 }
 </script>
 
-<header class="site-header">
+<header bind:this={header} class="site-header"
+  class:home={isHome} class:sticky-home={isHome && stickyHome} class:over-hero={isHome && overHero}>
   <nav class="site-nav shell" aria-label="Navigasi utama">
     {#if !isHome}
       <a class="site-nav__brand" href="/" aria-label="secarik.kalatu, ke beranda">
@@ -49,6 +74,25 @@ function onCatalogClick(event) {
   padding-top: env(safe-area-inset-top, 0px);
   background: var(--bg);
   border-bottom: 1px solid var(--line);
+}
+.site-header.home {
+  position: absolute;
+  inset-inline: 0;
+}
+.site-header.sticky-home {
+  position: sticky;
+  margin-bottom: calc(-1 * var(--site-nav-height));
+}
+.site-header.over-hero {
+  background: transparent;
+  border-bottom-color: transparent;
+}
+.over-hero .site-nav__link {
+  color: #fff;
+  text-shadow: 0 1px 3px #261c17, 0 0 6px #261c17, 0 0 12px rgba(38, 28, 23, 0.8);
+}
+.over-hero .site-nav__link:focus-visible {
+  outline-color: #fff;
 }
 .site-nav {
   display: flex;
@@ -102,6 +146,11 @@ function onCatalogClick(event) {
   .site-nav__brand:hover,
   .site-nav__link:hover {
     opacity: 0.72;
+  }
+  .over-hero .site-nav__link:hover {
+    opacity: 1;
+    text-decoration: underline;
+    text-underline-offset: 4px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
