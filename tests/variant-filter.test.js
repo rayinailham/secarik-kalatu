@@ -37,12 +37,16 @@ test('filterAndSortVariants handles all, deterministic A-Z, and exact/multi-size
   ]
   const snapshot = list.map((item) => ({ ...item, sizes: [...item.sizes] }))
 
-  assert.deepEqual(filterAndSortVariants(list, 'all').map((v) => v.id), ['a', 'b', 'c', 'd', 'e'])
-  assert.deepEqual(filterAndSortVariants(list, 'az').map((v) => v.id), ['b', 'c', 'e', 'd', 'a'])
-  assert.deepEqual(filterAndSortVariants(list, 'size:M').map((v) => v.id), ['a', 'b'])
-  assert.deepEqual(filterAndSortVariants(list, 'size:S').map((v) => v.id), ['b'])
-  assert.deepEqual(filterAndSortVariants(list, 'size:1').map((v) => v.id), ['d'])
-  assert.deepEqual(filterAndSortVariants(list, 'size:XL'), [])
+  assert.deepEqual(filterAndSortVariants(list).map((v) => v.id), ['a', 'b', 'c', 'd', 'e'])
+  assert.deepEqual(filterAndSortVariants(list, { sort: 'az' }).map((v) => v.id), ['b', 'c', 'e', 'd', 'a'])
+  assert.deepEqual(filterAndSortVariants(list, { size: 'M' }).map((v) => v.id), ['a', 'b'])
+  assert.deepEqual(filterAndSortVariants(list, { size: 'S' }).map((v) => v.id), ['b'])
+  assert.deepEqual(filterAndSortVariants(list, { size: '1' }).map((v) => v.id), ['d'])
+  assert.deepEqual(filterAndSortVariants(list, { size: 'XL' }), [])
+  assert.deepEqual(filterAndSortVariants(list, { name: ' APP ' }).map((v) => v.id), ['b', 'c'])
+  assert.deepEqual(filterAndSortVariants(list, { name: 'app', size: 'M', sort: 'az' }).map((v) => v.id), ['b'])
+  assert.deepEqual(filterAndSortVariants(list, { size: 'M', sort: 'az' }).map((v) => v.id), ['b', 'a'])
+  assert.deepEqual(filterAndSortVariants(list, { name: 'missing' }), [])
 
   // Original order never mutated
   assert.deepEqual(list, snapshot)

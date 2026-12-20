@@ -33,31 +33,23 @@ export function deriveVariantSizes(variants, productSizes = []) {
 
 /**
  * Filters and sorts variants without mutating the input array.
- * Mode `'all'` preserves admin order; `'az'` sorts alphabetically by name with
- * a stable deterministic tie-breaker; `'size:<value>'` keeps exact size matches
- * (including multi-size variants) in admin order.
+ * Name and size filters combine; alphabetical sorting is independent.
  * @template {{ name: string; sizes: string[] }} T
  * @param {readonly T[]} variants
- * @param {string} [mode]
+ * @param {{ name?: string, size?: string, sort?: string }} [options]
  * @returns {T[]}
  */
-export function filterAndSortVariants(variants, mode = 'all') {
-  if (mode === 'all') return [...variants]
-  if (mode === 'az') {
-    return variants
-      .map((variant, index) => ({ variant, index }))
-      .sort((a, b) =>
-        a.variant.name.localeCompare(b.variant.name, 'id', { numeric: true, sensitivity: 'base' }) ||
-        a.variant.name.localeCompare(b.variant.name, 'id') ||
-        a.index - b.index
-      )
-      .map(({ variant }) => variant)
-  }
-  if (mode.startsWith('size:')) {
-    const target = mode.slice(5)
-    return variants.filter((variant) =>
-      (variant.sizes ?? []).some((size) => size.trim() === target)
+export function filterAndSortVariants(variants, { name = '', size = '', sort = 'default' } = {}) {
+  const query = name.trim().toLocaleLowerCase('id')
+  const filtered = variants.filter((variant) =>
+    variant.name.toLocaleLowerCase('id').includes(query) &&
+    (!size || (variant.sizes ?? []).some((value) => value.trim() === size))
+  )
+  if (sort === 'az') {
+    filtered.sort((a, b) =>
+      a.name.localeCompare(b.name, 'id', { numeric: true, sensitivity: 'base' }) ||
+      a.name.localeCompare(b.name, 'id')
     )
   }
-  return [...variants]
+  return filtered
 }

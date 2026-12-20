@@ -1,15 +1,26 @@
 <script>
+import { onMount } from 'svelte'
 import SocialLinks from './SocialLinks.svelte'
 
 // Hero (Canva page 1, section 1): full-bleed fabric photo, static Kalatu logo + tagline on top,
 // promise + pillars + socials at the bottom. Only the photo fades in gently on entry.
 /** @type {{ settings: import('../contact').Settings, store: Awaited<ReturnType<typeof import('../server/public-data').loadStorefront>> }} */
 const { settings, store } = $props()
+/** @type {HTMLImageElement} */
+let photo
+let photoReady = $state(false)
+
+onMount(() => {
+  // Start the fade after decoding, including when the preloaded photo is already cached.
+  photo.decode().catch(() => {}).then(() => { photoReady = true })
+})
 </script>
 
 <section class="hero" id="hero" aria-labelledby="hero-title">
   <div class="hero__media">
     <img
+      bind:this={photo}
+      class:photo-ready={photoReady}
       src={store.hero.src}
       srcset={store.hero.srcset}
       sizes="100vw"
@@ -155,9 +166,12 @@ const { settings, store } = $props()
   margin-top: 4px;
 }
 
-@media (prefers-reduced-motion: no-preference) {
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   .hero__media img {
-    animation: hero-photo-enter 680ms var(--ease-out) both;
+    opacity: 0;
+  }
+  .hero__media img.photo-ready {
+    animation: hero-photo-enter 1050ms cubic-bezier(0.37, 0, 0.63, 1) both;
   }
 }
 @keyframes hero-photo-enter {

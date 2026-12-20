@@ -11,7 +11,9 @@ import VariantPreview from './VariantPreview.svelte'
 const { product, settings } = $props()
 const title = $derived(`${product.name} ${product.type}`)
 let photoIndex = $state(0)
-let filterMode = $state('all')
+let nameFilter = $state('')
+let sizeFilter = $state('')
+let sortOrder = $state('default')
 let galleryOpen = $state(false)
 let animateGallery = $state(false)
 /** @type {Product['variants'][number] | null} */
@@ -25,8 +27,8 @@ const activePhoto = $derived(photos[photoIndex] || null)
 const variants = $derived(product.variants ?? [])
 // Half-filled charts stay off the web until every cell has a value.
 const sizeChart = $derived(product.sizeChart?.rows.length && product.sizeChart.rows.every((row) => row.every((cell) => cell.trim())) ? product.sizeChart : null)
-const availableSizes = $derived(typeof deriveVariantSizes === 'function' ? deriveVariantSizes(variants, product.sizes ?? []) : [])
-const visibleVariants = $derived(/** @type {Product['variants']} */ (typeof filterAndSortVariants === 'function' ? filterAndSortVariants(variants, filterMode) : variants))
+const availableSizes = $derived(deriveVariantSizes(variants, product.sizes ?? []))
+const visibleVariants = $derived(/** @type {Product['variants']} */ (filterAndSortVariants(variants, { name: nameFilter, size: sizeFilter, sort: sortOrder })))
 
 /** @param {Product['variants'][number]} variant */
 function preloadPhoto(variant) {
@@ -133,34 +135,32 @@ function movePhoto(direction) {
           {/if}
         </p>
         <div class="product__filters">
-          <div class="product__filter-group" role="group" aria-label="Urutkan varian">
-            <button
-              type="button"
-              class="product__filter"
-              aria-pressed={filterMode === 'all'}
-              onclick={() => filterMode = 'all'}
-            >All</button>
-            <button
-              type="button"
-              class="product__filter"
-              aria-pressed={filterMode === 'az'}
-              onclick={() => filterMode = 'az'}
-            >Name A–Z</button>
-          </div>
+          <label class="product__name-filter">
+            <span class="product__filter-label">Name</span>
+            <input type="search" placeholder="Search pieces" bind:value={nameFilter} />
+          </label>
           {#if availableSizes.length}
-            <div class="product__filter-group product__filter-group--sizes" role="group" aria-labelledby="size-filter-label">
+            <div class="product__filter-group" role="group" aria-labelledby="size-filter-label">
               <span id="size-filter-label" class="product__filter-label">Size</span>
+              <button type="button" class="product__filter" aria-pressed={!sizeFilter} onclick={() => sizeFilter = ''}>All</button>
               {#each availableSizes as size (size)}
                 <button
                   type="button"
                   class="product__filter"
-                  aria-pressed={filterMode === `size:${size}`}
+                  aria-pressed={sizeFilter === size}
                   aria-label={`Size ${size}`}
-                  onclick={() => filterMode = `size:${size}`}
+                  onclick={() => sizeFilter = size}
                 >{size}</button>
               {/each}
             </div>
           {/if}
+          <label class="product__sort">
+            <span class="product__filter-label">Sort by</span>
+            <select bind:value={sortOrder}>
+              <option value="default">Default</option>
+              <option value="az">Name A–Z</option>
+            </select>
+          </label>
         </div>
       </div>
       {#if visibleVariants.length}
@@ -187,8 +187,8 @@ function movePhoto(direction) {
         </ul>
       {:else}
         <div class="product__empty">
-          <p>Belum ada varian untuk ukuran ini.</p>
-          <button type="button" class="product__contact" onclick={() => filterMode = 'all'}>Tampilkan semua varian</button>
+          <p>No pieces match your filters.</p>
+          <button type="button" class="product__contact" onclick={() => { nameFilter = ''; sizeFilter = '' }}>Clear filters</button>
         </div>
       {/if}
     {:else}
@@ -297,10 +297,21 @@ details[open] > summary > span { transform: rotate(90deg); }
   align-items: center;
   gap: 8px;
 }
-.product__filter-group--sizes {
-  padding-left: 16px;
-  border-left: 1px solid var(--line);
+.product__name-filter { display: flex; align-items: center; gap: 8px; flex: 1 1 200px; min-width: 0; }
+.product__name-filter input,
+.product__sort select {
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  padding: 8px 12px;
+  min-height: 44px;
 }
+.product__name-filter input { width: 100%; min-width: 0; }
+.product__name-filter input::placeholder { color: var(--ink-soft); }
+.product__sort { display: flex; align-items: center; gap: 8px; }
 .product__filter-label {
   color: var(--ink-soft);
   font-size: 14px;
@@ -349,7 +360,8 @@ a, button, summary { transition: transform 160ms var(--ease-out), opacity 160ms 
   .product__gallery { max-width: 480px; width: 100%; margin: 0 auto; }
   .product__variants-bar { align-items: flex-start; }
   .product__filters { justify-content: flex-start; }
-  .product__filter-group--sizes { padding-left: 0; border-left: 0; }
+  .product__filters { width: 100%; }
+  .product__name-filter { flex-basis: 100%; }
   .product__variants { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 14px; }
   .product__variant { font-size: 18px; }
 }
