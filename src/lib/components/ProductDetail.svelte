@@ -1,6 +1,6 @@
 <script>
 import { whatsappLink } from '../contact'
-import { useScrollMotion } from '../motion/useScrollMotion'
+import { deriveVariantSizes, filterAndSortVariants } from '../variant-filter'
 import Price from './Price.svelte'
 import ProductPhoto from './ProductPhoto.svelte'
 import VariantPreview from './VariantPreview.svelte'
@@ -10,15 +10,16 @@ import VariantPreview from './VariantPreview.svelte'
 const { product, settings } = $props()
 const title = $derived(`${product.name} ${product.type}`)
 let photoIndex = $state(0)
+let filterMode = $state('all')
 /** @type {Product['variants'][number] | null} */
 let selectedVariant = $state(null)
 let animatePreview = $state(false)
 /** @type {Set<string>} */
 const preloadedPhotos = new Set()
-/** @type {HTMLUListElement | undefined} */
-let variants = $state()
 // Half-filled charts stay off the web until every cell has a value.
 const sizeChart = $derived(product.sizeChart?.rows.length && product.sizeChart.rows.every((row) => row.every((cell) => cell.trim())) ? product.sizeChart : null)
+const availableSizes = $derived(typeof deriveVariantSizes === 'function' ? deriveVariantSizes(product.variants ?? [], product.sizes ?? []) : [])
+const visibleVariants = $derived(/** @type {Product['variants']} */ (typeof filterAndSortVariants === 'function' ? filterAndSortVariants(product.variants ?? [], filterMode) : (product.variants ?? [])))
 
 /** @param {Product['variants'][number]} variant */
 function preloadPhoto(variant) {
@@ -34,10 +35,6 @@ function movePhoto(direction) {
   const count = product.photos.length
   photoIndex = (photoIndex + direction + count) % count
 }
-
-useScrollMotion((reveal) => {
-  if (variants) reveal(variants.children, { start: 90, batch: 2, stagger: 0.08 })
-})
 </script>
 
 <article class="product shell">
@@ -96,27 +93,59 @@ useScrollMotion((reveal) => {
   <details class="product__section" open>
     <summary><span aria-hidden="true">›</span> Available Pieces</summary>
     {#if product.variants.length}
-      <ul bind:this={variants} class="product__variants">
-        {#each product.variants as variant (variant.id)}
-          <li>
-            <button type="button" class="product__variant" aria-haspopup="dialog"
-              onpointerenter={() => { if (matchMedia('(pointer: fine)').matches) preloadPhoto(variant) }}
-              onpointerdown={() => preloadPhoto(variant)}
-              onfocus={() => preloadPhoto(variant)}
-              onclick={(event) => {
-              event.currentTarget.focus({ preventScroll: true })
-              animatePreview = event.detail > 0
-              selectedVariant = variant
-            }}>
-              <ProductPhoto src={variant.thumbnail} alt="" width={300} height={400} />
-              <span>{variant.name}{#if variant.sizes.length}, size {variant.sizes.join(', ')}{/if}</span>
-              {#if variant.status !== 'available'}
-                <small class="product__status" lang="en">{variant.status}</small>
-              {/if}
-            </button>
-          </li>
-        {/each}
-      </ul>
+      <div class="product__variants-bar">
+        <div class="product__filters" role="group" aria-label="Urutkan dan saring varian">
+          <button
+            type="button"
+            class="product__filter"
+            aria-pressed={filterMode === 'all'}
+            onclick={() => filterMode = 'all'}
+          >All</button>
+          <button
+            type="button"
+            class="product__filter"
+            aria-pressed={filterMode === 'az'}
+            onclick={() => filterMode = 'az'}
+          >A–Z</button>
+          {#each availableSizes as size (size)}
+            <button
+              type="button"
+              class="product__filter"
+              aria-pressed={filterMode === `size:${size}`}
+              aria-label={`Size ${size}`}
+              onclick={() => filterMode = `size:${size}`}
+            >{size}</button>
+          {/each}
+        </div>
+      </div>
+      {#if visibleVariants.length}
+        <ul class="product__variants">
+          {#each visibleVariants as variant (variant.id)}
+            <li>
+              <button type="button" class="product__variant" aria-haspopup="dialog"
+                onpointerenter={() => { if (matchMedia('(pointer: fine)').matches) preloadPhoto(variant) }}
+                onpointerdown={() => preloadPhoto(variant)}
+                onfocus={() => preloadPhoto(variant)}
+                onclick={(event) => {
+                event.currentTarget.focus({ preventScroll: true })
+                animatePreview = event.detail > 0
+                selectedVariant = variant
+              }}>
+                <ProductPhoto src={variant.thumbnail} alt="" width={300} height={400} />
+                <span>{variant.name}{#if variant.sizes.length}, size {variant.sizes.join(', ')}{/if}</span>
+                {#if variant.status !== 'available'}
+                  <small class="product__status" lang="en">{variant.status}</small>
+                {/if}
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <div class="product__empty">
+          <p>Belum ada varian untuk ukuran ini.</p>
+          <button type="button" class="product__contact" onclick={() => filterMode = 'all'}>Tampilkan semua varian</button>
+        </div>
+      {/if}
     {:else}
       <div class="product__empty">
         <p>Varian segera hadir.</p>
@@ -151,7 +180,30 @@ summary { display: flex; gap: 12px; align-items: center; min-height: 44px; list-
 summary::-webkit-details-marker { display: none; }
 summary > span { display: inline-block; transition: transform 180ms var(--ease-out); }
 details[open] > summary > span { transform: rotate(90deg); }
-.product__variants { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px; padding: 0; margin: 28px 0 0; }
+.product__variants-bar { display: flex; justify-content: flex-end; margin-top: 16px; }
+.product__filters { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.product__filter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out), transform 160ms var(--ease-out);
+}
+.product__filter[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+.product__filter:focus-visible { outline-offset: 3px; }
+.product__variants { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px; padding: 0; margin: 24px 0 0; }
 .product__variant { display: block; width: 100%; padding: 0; font-size: 20px; line-height: 1.3; text-align: center; text-wrap: balance; }
 .product__variant > :global(:is(img, .photo-pending)) { margin-bottom: 12px; }
 .product__empty { margin-top: 20px; }
@@ -166,6 +218,8 @@ a, button, summary { transition: transform 160ms var(--ease-out), opacity 160ms 
 @media (max-width: 700px) {
   .product__overview { grid-template-columns: 1fr; }
   .product__gallery { max-width: 480px; width: 100%; margin: 0 auto; }
+  .product__variants-bar { justify-content: flex-start; }
+  .product__filters { justify-content: flex-start; }
   .product__variants { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 14px; }
   .product__variant { font-size: 18px; }
 }

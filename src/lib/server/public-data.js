@@ -1,5 +1,6 @@
 import { error, isHttpError } from '@sveltejs/kit'
 import { storefrontDefaults } from '$lib/data/storefront'
+import { splitHowToOrderFaq } from '$lib/faq'
 import { HERO_SRC, HERO_SRCSET } from '$lib/hero'
 import { EMAIL, SOCIALS, WA_NUMBER } from '$lib/data/contact'
 import { checked, database, photoUrl } from './db'
@@ -45,6 +46,16 @@ export async function loadProducts(slug) {
 
 export async function loadFaq() {
   return checked(await database().from('faq').select('id, title, body').order('sort').order('id'))
+}
+
+/**
+ * Resolves contact links in FAQ entries and separates the How To Order guide from home FAQ entries.
+ * @param {Awaited<ReturnType<typeof loadFaq>>} entries
+ * @param {import('$lib/contact').Settings} settings
+ */
+export function partitionFaq(entries, settings) {
+  const resolved = entries.map((entry) => ({ ...entry, body: faqContacts(entry.body, settings) }))
+  return splitHowToOrderFaq(resolved)
 }
 
 /** @template T @param {() => Promise<T>} load */

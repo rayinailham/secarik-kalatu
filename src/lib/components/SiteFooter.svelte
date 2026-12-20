@@ -11,7 +11,7 @@ let email = $state('')
 let feature
 
 useScrollMotion((reveal) => {
-  reveal([feature], { start: 88 })
+  reveal([feature], { start: 92, y: 0, duration: 0.35 })
 })
 
 /** @param {SubmitEvent} e */

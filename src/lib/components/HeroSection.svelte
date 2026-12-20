@@ -1,73 +1,13 @@
 <script>
-import { onMount } from 'svelte'
-import { gsap } from 'gsap'
 import SocialLinks from './SocialLinks.svelte'
 
-// Hero (Canva page 1, section 1): full-bleed fabric photo, Kalatu logo + tagline on top,
-// promise + pillars + socials at the bottom. Copy rises when the intro image bleeds full-screen.
+// Hero (Canva page 1, section 1): full-bleed fabric photo, static Kalatu logo + tagline on top,
+// promise + pillars + socials at the bottom. Only typography has a brief, subtle entrance.
 /** @type {{ settings: import('../contact').Settings, store: Awaited<ReturnType<typeof import('../server/public-data').loadStorefront>> }} */
 const { settings, store } = $props()
-
-/** @type {HTMLElement} */
-let root
-
-onMount(() => {
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const img = root.querySelectorAll('.hero__media img')
-  const parts = root.querySelectorAll('[data-hero-part]')
-  let frame = 0
-  let timeout = 0
-  let cancelled = false
-
-  const ctx = gsap.context(() => {
-    // 0.01 prerenders the hero layers before the handoff.
-    gsap.set(img, { autoAlpha: 0.01 })
-    gsap.set(parts, { autoAlpha: 0.01, y: 16 })
-
-    if (reduced) gsap.set([img, parts], { autoAlpha: 1, y: 0 })
-  }, root)
-
-  const animate = ctx.add(null, () => {
-    gsap.set(img, { autoAlpha: 1 })
-    const startText = ctx.add(null, () =>
-      gsap.to(parts, { autoAlpha: 1, y: 0, duration: 1, ease: 'expo.out', stagger: 0.08 }))
-    let started = false
-    const once = () => {
-      if (started || cancelled) return
-      started = true
-      clearTimeout(timeout)
-      startText()
-    }
-    document.fonts?.ready.then(once, once)
-    timeout = window.setTimeout(once, 1200)
-  })
-
-  const run = () => {
-    cancelAnimationFrame(frame)
-    window.removeEventListener('intro-bleed', run)
-    animate()
-  }
-  if (!reduced) {
-    if (window.__introBleed) run()
-    else {
-      window.addEventListener('intro-bleed', run, { once: true })
-      // A skipped intro sets the handoff flags as soon as the component mounts.
-      frame = requestAnimationFrame(() => {
-        if (window.__introBleed) run()
-      })
-    }
-  }
-  return () => {
-    cancelled = true
-    cancelAnimationFrame(frame)
-    clearTimeout(timeout)
-    window.removeEventListener('intro-bleed', run)
-    ctx.revert()
-  }
-})
 </script>
 
-<section bind:this={root} class="hero" id="hero" aria-labelledby="hero-title">
+<section class="hero" id="hero" aria-labelledby="hero-title">
   <div class="hero__media">
     <img
       src={store.hero.src}
@@ -91,17 +31,16 @@ onMount(() => {
         width="501"
         height="244"
         alt="Kalatu"
-        data-hero-part
       />
       <span class="visually-hidden">secarik.kalatu: </span>
-      <span class="hero__tagline" data-hero-part>{store.tagline}</span>
+      <span class="hero__tagline" data-hero-text style:--hero-delay="0ms">{store.tagline}</span>
     </h1>
   </div>
 
   <div class="hero__bottom">
-    <p class="hero__lede" data-hero-part>{store.lede}</p>
-    <p class="hero__pillars" data-hero-part>{store.pillar1} <span aria-hidden="true">|</span> {store.pillar2} <span aria-hidden="true">|</span> {store.pillar3}</p>
-    <div data-hero-part><SocialLinks {settings} /></div>
+    <p class="hero__lede" data-hero-text style:--hero-delay="50ms">{store.lede}</p>
+    <p class="hero__pillars" data-hero-text style:--hero-delay="100ms">{store.pillar1} <span aria-hidden="true">|</span> {store.pillar2} <span aria-hidden="true">|</span> {store.pillar3}</p>
+    <div class="hero__socials"><SocialLinks {settings} /></div>
   </div>
 </section>
 
@@ -109,8 +48,8 @@ onMount(() => {
 .hero {
   position: relative;
   width: 100%;
-  height: 100dvh;
-  min-height: 560px;
+  height: calc(100dvh - var(--nav-height, 0px));
+  min-height: 500px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -123,7 +62,7 @@ onMount(() => {
 
 @media (max-height: 500px) and (orientation: landscape) {
   .hero {
-    height: 100svh;
+    height: calc(100svh - var(--nav-height, 0px));
     min-height: 0;
   }
 }
@@ -138,10 +77,8 @@ onMount(() => {
   height: 100%;
   object-fit: cover;
   object-position: center 47%; /* Canva crop */
-  will-change: opacity;
 }
-/* Light veil: brown copy stays legible on the busy fabric without darkening the photo.
-   Same gradient as the intro's final frame (IntroSection .intro__veil). */
+/* Light veil: brown copy stays legible on the busy fabric without darkening the photo. */
 .hero__veil {
   position: absolute;
   inset: 0;
@@ -169,10 +106,10 @@ onMount(() => {
     0 0 22px rgba(255, 255, 255, 0.75);
 }
 .hero__top {
-  padding-top: clamp(40px, 9vh, 110px);
+  padding-top: clamp(24px, 6vh, 84px);
 }
 .hero__bottom {
-  padding-bottom: clamp(28px, 6vh, 64px);
+  padding-bottom: clamp(22px, 5vh, 52px);
   gap: 6px;
 }
 
@@ -186,14 +123,12 @@ onMount(() => {
 .hero__logo {
   width: clamp(170px, 19vw, 300px);
   height: auto;
-  will-change: transform, opacity;
 }
 .hero__tagline {
   margin-top: 0.2em;
   font-style: italic;
   font-size: clamp(22px, 2.4vw, 36px);
   line-height: 1.2;
-  will-change: transform, opacity;
 }
 
 .hero__lede {
@@ -202,7 +137,6 @@ onMount(() => {
   line-height: 1.25;
   text-wrap: balance;
   max-width: 28ch;
-  will-change: transform, opacity;
 }
 @media (min-width: 768px) {
   .hero__lede {
@@ -213,15 +147,30 @@ onMount(() => {
   margin: 0;
   font-size: clamp(15px, 1.4vw, 21px);
   color: var(--ink-soft);
-  will-change: transform, opacity;
 }
 .hero__pillars span {
   margin-inline: 0.35em;
 }
-.hero__bottom [data-hero-part]:last-child {
+.hero__socials {
   margin-top: 4px;
-  will-change: transform, opacity;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-hero-text] {
+    animation: hero-text-enter 360ms var(--ease-out) var(--hero-delay, 0ms) backwards;
+  }
+}
+@keyframes hero-text-enter {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @media (max-width: 767px) {
   /* portrait crop puts the dark tweed behind the logo: lift it more */
   .hero__veil {

@@ -2,6 +2,7 @@
 import { afterNavigate, onNavigate, replaceState } from '$app/navigation'
 import { page } from '$app/state'
 import { onMount, setContext } from 'svelte'
+import PublicNav from '$lib/components/PublicNav.svelte'
 import SiteFooter from '$lib/components/SiteFooter.svelte'
 import CustomScrollbar from '$lib/components/CustomScrollbar.svelte'
 import { useLenis } from '$lib/motion/useLenis'
@@ -10,6 +11,11 @@ import '../styles/global.css'
 
 const { children } = $props()
 const admin = $derived(page.route.id?.startsWith('/admin') || page.url.pathname.startsWith('/admin'))
+const showPublicNav = $derived(
+  !admin &&
+  page.status < 400 &&
+  (page.route.id === '/' || page.route.id === '/p/[slug]' || page.route.id === '/how-to-order')
+)
 const settings = $derived(admin ? undefined : page.data.settings)
 const storefront = $derived(admin ? undefined : page.data.storefront)
 const organization = {
@@ -49,8 +55,14 @@ let activeTransition
 
 function syncCatalog() {
   if (page.url.pathname !== '/' || page.url.hash !== '#catalog') return
-  document.getElementById('catalog')?.scrollIntoView({ behavior: 'instant' })
-  document.getElementById('catalog-heading')?.focus({ preventScroll: true })
+  const scrollAndFocus = () => {
+    if (page.url.pathname !== '/' || page.url.hash !== '#catalog') return
+    document.getElementById('catalog')?.scrollIntoView({ behavior: 'instant' })
+    document.getElementById('catalog-heading')?.focus({ preventScroll: true })
+    lenis?.scrollTo(window.scrollY, { immediate: true, force: true })
+  }
+  scrollAndFocus()
+  setTimeout(scrollAndFocus, 0)
 }
 
 /** @param {string} path @param {'catalog' | 'carousel'} lane */
@@ -93,6 +105,12 @@ onNavigate((navigation) => {
       replaceState('', { ...page.state, productOrigin: origin })
     }
     if (returning && from) {
+      const fromHeader = target instanceof Element && !!target.closest('.site-header')
+      if (fromHeader) {
+        syncCatalog()
+        lenis?.scrollTo(window.scrollY, { immediate: true, force: true })
+        return
+      }
       if (type === 'popstate' && to.url.hash === '#catalog') {
         // Kit applies fragment focus in a timer when restoring a history entry.
         await new Promise((resolve) => setTimeout(resolve, 0))
@@ -159,12 +177,14 @@ afterNavigate(({ from, to }) => {
   }
   lenis?.resize()
   if (to.url.pathname === '/') {
-    if (from?.route.id !== '/p/[slug]') syncCatalog()
+    if (from?.route.id !== '/p/[slug]') {
+      syncCatalog()
+      lenis?.scrollTo(window.scrollY, { immediate: true, force: true })
+    }
   }
   else {
-    window.__introDone = window.__introBleed = true
     if (from) {
-      const heading = document.getElementById('product-heading') ?? document.getElementById('error-heading')
+      const heading = document.getElementById('product-heading') ?? document.getElementById('guide-heading') ?? document.getElementById('error-heading')
       heading?.focus({ preventScroll: true })
     }
   }
@@ -174,9 +194,7 @@ afterNavigate(({ from, to }) => {
 let scroll
 
 onMount(() => {
-  window.addEventListener('intro-done', syncCatalog)
   return () => {
-    window.removeEventListener('intro-done', syncCatalog)
     scroll?.destroy()
     lenis = null
   }
@@ -201,6 +219,7 @@ onMount(() => {
   <meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 
+{#if showPublicNav}<PublicNav />{/if}
 <main class="page">
   {@render children()}
 </main>

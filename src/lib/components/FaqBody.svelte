@@ -1,15 +1,17 @@
 <script>
-// FAQ answer markup, shared by the web accordion and the admin FAQ editor.
-import { faqBlocks, faqInline } from '$lib/faq'
+// FAQ answer markup, shared by the web accordion, /how-to-order, and the admin FAQ editor.
+import { faqBlocks, faqHref, faqInline } from '$lib/faq'
 
-/** @type {{ body: string }} */
-const { body } = $props()
+/** @type {{ body: string, anchorBase?: string }} */
+const { body, anchorBase = '' } = $props()
 </script>
 
 {#snippet inline(text)}
   {#each faqInline(text) as token}
     {#if token.type === 'link'}
-      <a href={token.href} target={token.href?.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer">{token.text}</a>
+      {@const href = faqHref(token.href ?? '', anchorBase)}
+      {@const external = href.startsWith('http')}
+      <a {href} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>{token.text}</a>
     {:else if token.type === 'strong'}
       <strong>{token.text}</strong>
     {:else if token.type === 'em'}

@@ -69,7 +69,7 @@ export function useScrollMotion(setup) {
     const media = gsap.matchMedia()
     const connect = () => media.add(motionQuery, (context) => {
       /** @type {Reveal} */
-      const reveal = (items, { start = 85, x = 0, y = 24, duration = 1.2, stagger = 0, batch = 1, trigger, fade = [] } = {}) => {
+      const reveal = (items, { start = 90, x = 0, y = 0, duration = 0.35, stagger = 0, batch = 1, trigger, fade = [] } = {}) => {
         /** @type {Map<Element, Element[]>} */
         const groups = new Map()
         const targets = Array.from(items)

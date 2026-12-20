@@ -2,6 +2,7 @@
 // One FAQ row drawn like the web accordion: the question is edited in place, the answer shows as the web renders it
 // until it is clicked, then as its source text. Part of the FAQ page draft.
 import { tick, untrack } from 'svelte'
+import { isHowToOrderTitle } from '$lib/faq'
 import { grow } from './grow'
 import FaqBody from '../FaqBody.svelte'
 
@@ -13,6 +14,7 @@ const uid = $props.id()
 /** @type {HTMLTextAreaElement} */
 let answer
 const label = $derived(entry.title.trim() || `pertanyaan ${index + 1}`)
+const isOrderGuide = $derived(isHowToOrderTitle(entry.title))
 
 async function edit() {
   editing = true
@@ -28,6 +30,9 @@ async function edit() {
       <span class="live-grow block"><textarea use:grow data-question rows="1" cols="1" maxlength="160" bind:value={entry.title} {disabled} placeholder="Tulis pertanyaan…" aria-label={`Pertanyaan ${index + 1}`}
         onfocus={() => open = true} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (open) edit() } }}></textarea></span>
     </div>
+    {#if isOrderGuide}
+      <p class="live-note live-faq-guide-note">Entri ini tampil di halaman khusus <strong>/how-to-order</strong> dan tidak ditampilkan di daftar FAQ beranda. Pertahankan judul “How To Order” agar tautan navigasi tetap mengarah ke sini.</p>
+    {/if}
     <div id={`${uid}-answer`} class="live-faq-answer" hidden={!open}>
       <div hidden={!(editing || !entry.body.trim())}>
         <span class="live-grow block"><textarea bind:this={answer} use:grow rows="1" cols="1" maxlength="8000" bind:value={entry.body} {disabled} placeholder="Tulis jawaban…" aria-label={`Jawaban ${index + 1}`}
@@ -56,6 +61,7 @@ async function edit() {
 .live-faq-toggle span { display: inline-block; transition: transform 180ms var(--ease-out); }
 .live-faq-toggle.is-open span { transform: rotate(90deg); }
 .live-faq-answer { max-width: 76ch; padding: 6px 0 16px 44px; font-size: clamp(18px, 2vw, 21px); }
+.live-faq-guide-note { padding-left: 44px; margin-top: 2px; }
 .live-faq-preview { cursor: text; border: 1px dashed #e4d9d3; border-radius: 4px; padding: 4px; margin: -5px; }
 .live-faq-edit { margin-top: 14px; font: 14px var(--admin-font); }
 .live-faq-tools { display: flex; gap: 6px; padding-top: 6px; font: 14px var(--admin-font); color: var(--admin-ink); }

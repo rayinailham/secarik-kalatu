@@ -3,10 +3,12 @@
 Supervisor map for agents. Roadmap and phase log: `PLAN.md`. Keep this file short; update it when a file's role changes.
 
 ## Public site
-- `src/routes/+page.svelte` home: `IntroSection` → `HeroSection` → `ProductsHighlight` (carousel, `productsIntro`) → `CatalogGrid` → `FaqAccordion` → `SiteFooter`.
-- `src/routes/p/[slug]` product page → `ProductDetail` (gallery, `Price`, bullets, size chart, variants) → `VariantPreview` (order via WhatsApp, `lib/contact.js`).
+- `src/routes/+layout.svelte` renders `PublicNav` (Catalog, How to Order) on public pages and `SiteFooter`; legacy product-link redirect and catalog/return navigation are preserved.
+- `src/routes/+page.svelte` home: static `HeroSection` (text-only entrance) → `ProductsHighlight` (carousel, `productsIntro`) → `CatalogGrid` (3 columns except narrow phones) → `FaqAccordion`.
+- `src/routes/p/[slug]` product page → `ProductDetail` (gallery, `Price`, bullets, size chart, customer sort/filter via `lib/variant-filter.js`) → `VariantPreview` (order via WhatsApp, `lib/contact.js`).
+- `src/routes/how-to-order` order guide: published FAQ entry identified by `lib/faq.js`; `partitionFaq` in public data separates it from home; shared `FaqBody` rewrites home anchors for the guide. Edit via admin FAQ.
 - Data: `lib/server/public-data.js` (Supabase publishable key, RLS = published only, ISR 60 s). Defaults/fallbacks: `lib/data/*.js` (`storefront.js` = every editable store text + admin labels).
-- Motion: `lib/motion/useLenis.js`, `useScrollMotion.js`; intro in `IntroSection`.
+- Motion: `lib/motion/useLenis.js`, `useScrollMotion.js` (short opacity reveals); hero uses CSS text entrance.
 
 ## Admin (`/admin/**`, guard in `src/hooks.server.js`, session in `lib/server/auth.js`)
 - Pages: `products` (Katalog), `products/[id]` (product; `new` redirects to `[uuid]?baru`), `faq`, `tampilan` (store texts/photos/carousel), `settings` (contact), `login`, `logout`, dashboard `+page`.

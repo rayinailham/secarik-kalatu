@@ -3,15 +3,15 @@
 Branch `svelte` (from `develop` @ 4ff0c66). Vue version stays on `develop` as fallback. `main` = production (Vercel auto-deploy): never push/merge without the owner.
 Read this first every session / after compact. Update checklist + Status only, no logs.
 
-**Status (2026-12-12):** S0–S5 done on branch `svelte`; preview live with env (owner set it). Admin credentials sent to owner's WA. S7 done (seller-center admin, store-front CMS, price); public layout back to Sifa's Canva. Next: S6 owner review.
+**Status (2026-12-20):** Codex supervises, S0–S5 and S7–S12 complete on `svelte`. S12 implements Sifa's latest public-site feedback (Antigravity worker, supervisor reviewed; check 0/0, 30/30 tests, build, RTX desktop/mobile QA). On 2026-12-18 Claude removed Seoul and four obsolete drafts, retaining Porta for Sifa. Next: S6 client review, content completion and owner merge decision.
 
 ## Locked decisions (owner, 2026-12-12)
 - Rewrite in **SvelteKit 2 + Svelte 5**, `@sveltejs/adapter-vercel`. One app: public site + `/admin` + server routes. No separate backend.
-- **Supabase** project `secarik-kalatu-sg` (org wistech, Free, **ap-southeast-1 Singapore**, since 2026-12-18): `https://duhtzryumjkdyryyoqng.supabase.co`. Dashboard: https://supabase.com/dashboard/project/duhtzryumjkdyryyoqng. Old Seoul project `pyihpqdfcsvxqnrmhttu` is PAUSED as fallback (Free plan: 2 active projects per owner). Local backup of Seoul (tables JSON + 116 photos + old env): `~/.config/secarik-kalatu/backup-seoul-20261218/`.
+- **Supabase** project `secarik-kalatu-sg` (org wistech, Free, **ap-southeast-1 Singapore**, since 2026-12-18): `https://duhtzryumjkdyryyoqng.supabase.co`. Dashboard: https://supabase.com/dashboard/project/duhtzryumjkdyryyoqng. Old Seoul project `pyihpqdfcsvxqnrmhttu` was deleted on 2026-12-18 after owner approval. Local backup of Seoul (tables JSON + 116 photos + old env): `~/.config/secarik-kalatu/backup-seoul-20261218/`.
 - **Admin login = username + strong password** (no email, no Supabase Auth). Credentials for the owner: `~/.config/secarik-kalatu/admin-credentials.txt` (0600, never commit).
 - Owner (2026-12-12): "sok aja sampe beres" → supervisor may commit per phase on `svelte` and push `svelte` (Preview deploy only). Never `main`.
-- Work split: Claude = supervisor (plan, review, Supabase dashboard via zen-bridge); **Codex** writes code; FPS checks by **Codex** with skill `web-fps-check` (agy currently unreliable).
-- Everything from redesign v2 carries over unchanged: Canva look, Essays 1743, colours, intro (`IntroSection`) timing, hero, soft scroll reveals, WhatsApp ordering. See `docs/redesign/PLAN.md`.
+- Work split: **Codex** = supervisor (plan, review, Supabase dashboard via zen-bridge); implementation via `hx`, preferably Antigravity when capable (owner subscription), with Codex/OpenCode alternatives; FPS checks follow the shared harness GPU rules and `web-fps-check`.
+- Redesign v2 carries over the Canva look, Essays 1743, colours, hero and WhatsApp ordering. S12 replaces the animated intro with an immediate static hero and brief text entrance, with opacity-only scroll reveals. See `docs/redesign/PLAN.md`.
 
 ## Env (`.env.local`, gitignored; same names in Vercel later)
 `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (server only; owner pastes it), `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` (`scrypt:<saltB64>:<hashB64>`, Node `crypto.scryptSync(pw, salt, 64, {N:16384,r:8,p:1})`), `SESSION_SECRET`.
@@ -53,6 +53,7 @@ Read this first every session / after compact. Update checklist + Status only, n
 - [x] S9 — owner 2026-12-18 "lebih ringan": measured first. Supabase usage (org Free, all projects): DB 28 MB/0.5 GB, egress 21 MB/5 GB, cached egress 12 MB/5 GB → no cost issue. Vercel preview `__data.json` 36–300 ms (ISR HIT/STALE). FPS (OpenCode worker, fps.py valid RTX 167 fps): home 0.55 %, /p/olala 0.36 % miss, max ≤30 ms → healthy. Click timing (Codex, 48 runs): 0 long tasks; real-site cost = data + ~300 ms view transition. Fixes: variant preview thumb-first + preload on intent (first image 109→26 ms cold), press feedback on product cards. Tried viewport preloadData of all cards: rejected (SvelteKit keeps one preload, mobile tap refetched). DB region ap-northeast-2 vs Vercel sin1 noted, not moved.
 - [x] S10 — owner 2026-12-18: moved Supabase Seoul → Singapore (same region as Vercel sin1). Backup Seoul → pause → new project → migrations 0001/0003/0004/0005 (0002 seed skipped) → data copied from backup in one transaction (counts identical: 7 products, 9 photos rows, 59 variants, 7 legacy chart rows, 4 faq, 5 settings, 3 drafts) → 116 photos re-uploaded (sizes + `max-age=31536000` verified) → `.env.local` + Vercel Preview (svelte) env replaced. Local product data 0.6–1.2 s → 0.17 s; admin E2E 26/26 on the new DB.
 - [x] S11 — owner 2026-12-18: home carousel loops infinitely (Codex: one hidden copy set each side, silent re-centre, `scroll-snap-stop: always`, arrows hidden when all cards fit); admin title gap between name/type; "Detail lain" relabelled (Alamat web, Deskripsi untuk Google & share link, Urutan ukuran — only used by "Urutkan menurut size"). Size charts of Porta/Pusta stay hidden on the web until every cell is filled (by design).
+- [x] S12 — Sifa feedback 2026-12-20: static hero with subtle text entrance, compact responsive catalog (3 columns, 2 below 360px), customer variant filters (All, A–Z, actual sizes), public navigation (Catalog, How to Order) and order guide from FAQ CMS. Indonesian description remains product fallback and metadata pending Sifa's preference. Future cart checkout would generate a WhatsApp message listing selected items, variants, sizes and quantities; Sifa confirms stock, shipping and payment directly. Cart and custom domain are discussion items. Check 0/0, tests 30/30, build and RTX QA (320/390/1440) passed.
 - Supervisor rhythm: Codex implements per batch → supervisor reviews diff + read-only screenshots → commit/push `svelte` → one short line here per batch. Code map: `CODEMAP.md`.
 - [ ] S6 — owner review → Sifa fills content → merge decision
 
@@ -62,4 +63,4 @@ Read this first every session / after compact. Update checklist + Status only, n
 - Preview alias: https://secarik-kalatu-git-svelte-chhrones-projects.vercel.app (Vercel Authentication on). Functions default to iad1 → set adapter-vercel `regions: ['sin1']` (Supabase is Asia-Pacific) after S4.
 
 ## Open
-- `SUPABASE_SECRET_KEY` must be pasted by the owner into `.env.local` (and Vercel env) before S3/S4 can write.
+- Sifa to finish content and review Preview. Porta and Pusta size charts appear once all cells are filled. Owner decides when to merge into `main`.

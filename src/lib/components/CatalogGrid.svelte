@@ -11,8 +11,8 @@ let heading
 let grid
 
 useScrollMotion((reveal) => {
-  reveal([heading], { y: 18 })
-  reveal(grid.children, { start: 90, batch: 2, stagger: 0.08 })
+  reveal([heading], { y: 0, duration: 0.35 })
+  reveal(grid.children, { start: 92, x: 0, y: 0, duration: 0.35, batch: 3, stagger: 0 })
 })
 </script>
 
@@ -34,19 +34,41 @@ useScrollMotion((reveal) => {
 </section>
 
 <style>
-.catalog { padding-block: clamp(64px, 9vw, 128px); scroll-margin-top: 32px; }
-h2 { margin: 0 0 clamp(40px, 6vw, 72px); text-align: center; }
+.catalog { padding-block: clamp(56px, 8vw, 112px); scroll-margin-top: calc(var(--nav-height, 0px) + 20px); }
+h2 { margin: 0 0 clamp(32px, 5vw, 56px); text-align: center; }
 h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-.catalog__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(40px, 7vw, 96px) clamp(20px, 8vw, 112px); max-width: 900px; list-style: none; margin: 0 auto; padding: 0; }
-li:last-child:nth-child(odd) { grid-column: 1 / -1; width: calc((100% - clamp(20px, 8vw, 112px)) / 2); justify-self: center; }
-a { display: block; container-type: inline-size; text-align: center; transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out); }
+.catalog__grid {
+  --catalog-col-gap: clamp(12px, 3vw, 40px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(28px, 4.5vw, 56px) var(--catalog-col-gap);
+  max-width: 960px;
+  list-style: none;
+  margin: 0 auto;
+  padding: 0;
+}
+li:last-child:nth-child(3n + 1) { grid-column: 2; }
+a { display: block; text-align: center; transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out); }
 a > :global(:is(img, .photo-pending)) { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: var(--bg-soft); }
-/* one line, same size for every item: capped so the longest paired name ("Tulo Groceries Bag", 7.98em) fits its card */
-.catalog__caption { display: block; margin-top: clamp(14px, 2vw, 24px); font-size: min(clamp(19px, 2.8vw, 32px), 12cqi); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* the odd last item sits alone on its row, so its longer name may run past the photo, centred */
-li:last-child:nth-child(odd) .catalog__caption { width: max-content; margin-inline: 50%; translate: -50% 0; }
-.catalog__intro { max-width: 54ch; text-align: center; margin: -24px auto 40px; }
-.card-price { display: block; margin-top: 5px; font-size: 17px; }
+.catalog__caption {
+  display: block;
+  margin-top: clamp(10px, 1.5vw, 18px);
+  font-size: clamp(14px, 2vw, 22px);
+  line-height: 1.3;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+.catalog__intro { max-width: 54ch; text-align: center; margin: -16px auto 36px; }
+.card-price { display: block; margin-top: 4px; font-size: clamp(13px, 1.4vw, 16px); line-height: 1.35; }
+@media (max-width: 359px) {
+  .catalog__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  li:last-child:nth-child(3n + 1) { grid-column: auto; }
+  li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    width: calc((100% - var(--catalog-col-gap)) / 2);
+    justify-self: center;
+  }
+}
 @media (hover: hover) and (pointer: fine) { a:hover { opacity: 0.9; } }
 @media (prefers-reduced-motion: reduce) { a { transition: none; } }
 </style>

@@ -1,7 +1,5 @@
 <script>
 import { onMount } from 'svelte'
-import { navigating } from '$app/state'
-import IntroSection from '$lib/components/IntroSection.svelte'
 import HeroSection from '$lib/components/HeroSection.svelte'
 import ProductsHighlight from '$lib/components/ProductsHighlight.svelte'
 import CatalogGrid from '$lib/components/CatalogGrid.svelte'
@@ -10,17 +8,14 @@ import FaqAccordion from '$lib/components/FaqAccordion.svelte'
 const { data } = $props()
 const store = $derived(data.storefront)
 const socialImage = $derived(new URL(store.og.src ?? '/og.jpg', 'https://secarik-kalatu.vercel.app/').href)
-let showIntro = $state(false)
 
 onMount(() => {
   const redirectLegacyProduct = () => {
     const slug = window.location.hash.match(/^#\/p\/([a-z0-9-]+)$/)?.[1]
     if (slug) window.location.replace(`/p/${slug}`)
-    return !!slug
   }
 
-  const legacy = redirectLegacyProduct()
-  showIntro = !legacy && !navigating.to && !window.__introDone
+  redirectLegacyProduct()
   window.addEventListener('hashchange', redirectLegacyProduct)
   return () => {
     window.removeEventListener('hashchange', redirectLegacyProduct)
@@ -50,9 +45,6 @@ onMount(() => {
   <meta name="twitter:image:alt" content={store.socialAlt} />
 </svelte:head>
 
-{#if showIntro}
-  <IntroSection hero={store.hero} />
-{/if}
 <HeroSection settings={data.settings} {store} />
 {#if store.showHighlights && data.products.some((product) => product.highlight)}
   <ProductsHighlight title={store.productsHeading} intro={store.productsIntro} products={data.products.filter((product) => product.highlight)} />

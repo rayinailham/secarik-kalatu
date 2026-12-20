@@ -41,6 +41,7 @@
 
   --max: 1200px;
   --gutter: clamp(20px, 4vw, 56px);
+  --nav-height: 0px;
 
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -105,7 +106,7 @@ button {
   border: 0;
   cursor: pointer;
 }
-:is(a, button, summary, input):focus-visible {
+:is(a, button, summary, input, select):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
 }
@@ -161,7 +162,7 @@ html.lenis body {
 }
 
 /* ---------- type primitives ---------- */
-:is(.highlights h2, .catalog h2, .product h1, .product__section summary, .page-error h1) {
+:is(.highlights h2, .catalog h2, .product h1, .guide h1, .product__section summary, .page-error h1) {
   font-family: "Fraunces", var(--serif);
   font-weight: 400;
   letter-spacing: -0.022em;
@@ -169,7 +170,7 @@ html.lenis body {
   text-wrap: balance;
 }
 :is(.highlights h2, .catalog h2) { font-size: clamp(35px, 4.2vw, 54px); }
-:is(.product h1, .page-error h1) { font-size: clamp(31px, 3.9vw, 48px); }
+:is(.product h1, .guide h1, .page-error h1) { font-size: clamp(31px, 3.9vw, 48px); }
 .product__section summary { font-size: clamp(24px, 2.6vw, 30px); letter-spacing: -0.012em; }
 
 .serif {
@@ -218,3 +219,7 @@ html.lenis body {
 /* a product card answers the press at once, before the next page arrives */
 a[data-product-card] { transition: transform 160ms var(--ease-out); }
 a[data-product-card]:active { transform: scale(0.98); }
+
+.site-header + .page {
+  --nav-height: calc(53px + env(safe-area-inset-top, 0px));
+}

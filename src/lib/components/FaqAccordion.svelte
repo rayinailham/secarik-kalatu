@@ -16,7 +16,7 @@ const { entries, title } = $props()
 </section>
 
 <style>
-.faq { padding-block: clamp(32px, 5vw, 64px); }
+.faq { padding-block: clamp(32px, 5vw, 64px); scroll-margin-top: calc(var(--nav-height, 0px) + 20px); }
 details { border-bottom: 1px solid var(--line); }
 summary { display: flex; align-items: center; gap: 12px; padding-block: 14px; min-height: 56px; cursor: pointer; list-style: none; font-size: clamp(22px, 3vw, 28px); line-height: 1.3; text-wrap: balance; transition: transform 160ms var(--ease-out); }
 summary::-webkit-details-marker { display: none; }
