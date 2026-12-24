@@ -3,7 +3,7 @@
 Branch `svelte` (from `develop` @ 4ff0c66). Vue version stays on `develop` as fallback. `main` = production (Vercel auto-deploy): never push/merge without the owner.
 Read this first every session / after compact. Update checklist + Status only, no logs.
 
-**Status (2026-12-20):** Codex supervises, S0–S5 and S7–S14 implemented on `svelte`. Guide media and public UI verified, including decoded hero fade and combined name/size filters (37/37 tests, build, RTX desktop/mobile QA). AGY recorded the page and confirmed background RTX compositing, but idle missed frames were 8.11% during unrelated rendering; A/B metrics pending a valid baseline. On 2026-12-18 Claude removed Seoul and four obsolete drafts, retaining Porta for Sifa. Next: S6 client review, content completion and owner merge decision.
+**Status (2026-12-24):** Claude supervises (Codex out of quota), S0–S5 and S7–S14 implemented on `svelte`. Guide media and public UI verified, including decoded hero fade and combined name/size filters (37/37 tests, build, RTX desktop/mobile QA). Valid RTX FPS A/B (S15, 2026-12-20): S12–S14 smoother than before (down-scroll miss home 2.11→1.18%, product 1.67→0.60%). On 2026-12-18 Claude removed Seoul and four obsolete drafts, retaining Porta for Sifa. Next: S6 client review, content completion and owner merge decision.
 
 ## Locked decisions (owner, 2026-12-12)
 - Rewrite in **SvelteKit 2 + Svelte 5**, `@sveltejs/adapter-vercel`. One app: public site + `/admin` + server routes. No separate backend.
