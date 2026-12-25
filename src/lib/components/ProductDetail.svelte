@@ -260,7 +260,7 @@ function movePhoto(direction) {
 <style>
 .product__status { font-size: 14px; color: #8a532e; }
 .product { padding-block: 24px clamp(64px, 10vw, 128px); }
-.product__back { display: inline-flex; min-height: 44px; align-items: center; margin-bottom: clamp(24px, 5vw, 64px); font-size: 22px; }
+.product__back { display: inline-flex; min-height: 44px; align-items: center; margin-bottom: clamp(16px, 2.5vw, 32px); font-size: 22px; }
 .product__overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 72px); align-items: start; }
 .product__gallery { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; }
 .product__photo { grid-column: 2; grid-row: 1; position: relative; }
@@ -297,15 +297,15 @@ h1 { margin: 0 0 24px; }
 .product__section { margin-top: clamp(48px, 7vw, 88px); }
 .product__spec-heading { margin: 0 0 8px; font-family: "Fraunces", var(--serif); font-weight: 400; font-size: 0.95em; }
 .product__thumbs { grid-column: 2; display: flex; gap: 8px; margin-top: 12px; overflow-x: auto; scrollbar-width: none; }
-.product__thumb { flex: 0 0 64px; padding: 0; border: 1px solid transparent; background: none; opacity: 0.6; }
+.product__thumb { flex: 0 0 56px; padding: 0; border: 1px solid transparent; background: none; opacity: 0.6; }
 .product__thumb[aria-current="true"] { border-color: var(--ink); opacity: 1; }
 .product__thumb img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; }
 .product__about {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   gap: clamp(32px, 5vw, 72px);
-  margin-top: clamp(40px, 5vw, 64px);
-  padding-top: clamp(28px, 3vw, 40px);
+  margin-top: clamp(32px, 3vw, 40px);
+  padding-top: clamp(24px, 2.5vw, 32px);
   border-top: 1px solid var(--line);
 }
 .product__desc { margin: 12px 0 0; font-size: clamp(18px, 1.8vw, 21px); }
@@ -422,6 +422,10 @@ a, button, summary { transition: transform 160ms var(--ease-out), opacity 160ms 
   a:hover, button:hover, summary:hover { opacity: 0.9; }
   .product__photo-btn:hover .product__zoom-hint,
   .product__photo-btn:focus-visible .product__zoom-hint { opacity: 1; }
+}
+/* Desktop: cap the photo by viewport height so "Deskripsi Produk" peeks above the fold. */
+@media (min-width: 701px) {
+  .product__gallery { width: min(100%, calc(52svh * 3 / 4 + 88px)); justify-self: center; }
 }
 @media (max-width: 700px) {
   .product__overview { grid-template-columns: 1fr; }
