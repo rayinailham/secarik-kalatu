@@ -294,7 +294,7 @@ h1 { margin: 0 0 24px; }
 .product__copy li + li { margin-top: 12px; }
 .product__copy p { margin: 0; }
 .product__copy .product__price { margin: -14px 0 16px; }
-.product__section { margin-top: clamp(48px, 7vw, 88px); }
+.product__section { margin-top: clamp(40px, 5vw, 64px); padding-top: clamp(24px, 2.5vw, 32px); border-top: 1px solid var(--line); }
 .product__spec-heading { margin: 0 0 8px; font-family: "Fraunces", var(--serif); font-weight: 400; font-size: 0.95em; }
 .product__thumbs { grid-column: 2; display: flex; gap: 8px; margin-top: 12px; overflow-x: auto; scrollbar-width: none; }
 .product__thumb { flex: 0 0 56px; padding: 0; border: 1px solid transparent; background: none; opacity: 0.6; }
