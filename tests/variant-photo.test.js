@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import vm from 'node:vm'
 import { deriveVariantSizes, filterAndSortVariants } from '../src/lib/variant-filter.js'
+import { splitNotes } from '../src/lib/description.js'
 
 async function script(name) {
   return (await readFile(new URL(`../src/lib/components/${name}.svelte`, import.meta.url), 'utf8'))
@@ -13,8 +14,8 @@ test('variant intent loads and decodes each photo once, never on page load', asy
   const images = []
   const context = vm.createContext({
     $props: () => ({ product: { name: 'Book', type: 'cover', sizeChart: null } }),
-    $state: (value) => value, $derived: (value) => value, useScrollMotion() {},
-    deriveVariantSizes, filterAndSortVariants,
+    $state: (value) => value, $derived: (value) => value, $effect() {}, useScrollMotion() {},
+    deriveVariantSizes, filterAndSortVariants, splitNotes,
     Image: class {
       constructor() { images.push(this) }
       decode() { this.decoded = true; return Promise.reject(new Error('offline')) }

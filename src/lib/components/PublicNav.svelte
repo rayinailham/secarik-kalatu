@@ -115,7 +115,7 @@ function onCatalogClick(event) {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 52px;
+  min-height: 68px;
   padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px));
 }
 .site-nav__brand {
@@ -125,7 +125,6 @@ function onCatalogClick(event) {
   min-width: 44px;
   min-height: 44px;
   flex: none;
-  opacity: 0.9;
   transition: opacity 220ms var(--ease-out), visibility 220ms var(--ease-out);
 }
 .site-nav__brand.is-hidden {
@@ -135,7 +134,7 @@ function onCatalogClick(event) {
 }
 .site-nav__brand img {
   width: auto;
-  height: 20px;
+  height: 34px;
 }
 .site-nav__links {
   position: relative;

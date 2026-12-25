@@ -41,7 +41,7 @@
 
   --max: 1200px;
   --gutter: clamp(20px, 4vw, 56px);
-  --site-nav-height: calc(53px + env(safe-area-inset-top, 0px));
+  --site-nav-height: calc(69px + env(safe-area-inset-top, 0px));
   --nav-height: 0px;
 
   --ease: cubic-bezier(0.16, 1, 0.3, 1);

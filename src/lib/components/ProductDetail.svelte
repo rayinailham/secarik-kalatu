@@ -1,5 +1,6 @@
 <script>
 import { whatsappLink } from '../contact'
+import { splitNotes } from '../description'
 import { deriveVariantSizes, filterAndSortVariants } from '../variant-filter'
 import GalleryPreview from './GalleryPreview.svelte'
 import Price from './Price.svelte'
@@ -11,6 +12,10 @@ import VariantPreview from './VariantPreview.svelte'
 const { product, settings } = $props()
 const title = $derived(`${product.name} ${product.type}`)
 let photoIndex = $state(0)
+let descOpen = $state(false)
+let descClamped = $state(false)
+/** @type {HTMLParagraphElement | undefined} */
+let descEl = $state()
 let nameFilter = $state('')
 let sizeFilter = $state('')
 let sortOrder = $state('default')
@@ -25,10 +30,19 @@ const photos = $derived(product.photos ?? [])
 const dimensions = $derived(product.dimensions ?? [])
 const activePhoto = $derived(photos[photoIndex] || null)
 const variants = $derived(product.variants ?? [])
+const description = $derived(splitNotes(product.descId))
 // Half-filled charts stay off the web until every cell has a value.
 const sizeChart = $derived(product.sizeChart?.rows.length && product.sizeChart.rows.every((row) => row.every((cell) => cell.trim())) ? product.sizeChart : null)
 const availableSizes = $derived(deriveVariantSizes(variants, product.sizes ?? []))
 const visibleVariants = $derived(/** @type {Product['variants']} */ (filterAndSortVariants(variants, { name: nameFilter, size: sizeFilter, sort: sortOrder })))
+
+$effect(() => {
+  const el = descEl
+  if (!el || descOpen) return
+  const observer = new ResizeObserver(() => { descClamped = el.scrollHeight > el.clientHeight + 1 })
+  observer.observe(el)
+  return () => observer.disconnect()
+})
 
 /** @param {Product['variants'][number]} variant */
 function preloadPhoto(variant) {
@@ -83,22 +97,49 @@ function movePhoto(direction) {
       {#if photos.length > 1}
         <button type="button" class="product__arrow product__arrow--next" aria-label="Foto berikutnya" onclick={() => movePhoto(1)}>›</button>
         <span class="visually-hidden" aria-live="polite">Foto {photoIndex + 1} dari {photos.length}</span>
+        <div class="product__thumbs">
+          {#each photos as photo, index (index)}
+            <button type="button" class="product__thumb" aria-label={`Lihat foto ${index + 1}`} aria-current={index === photoIndex} onclick={() => (photoIndex = index)}>
+              <img src={photo} alt="" width="64" height="85" loading="lazy" decoding="async" />
+            </button>
+          {/each}
+        </div>
       {/if}
     </div>
     <div class="product__copy">
       <h1 id="product-heading" tabindex="-1">{title}</h1>
       {#if product.priceText}<p class="product__price"><Price now={product.priceText} old={product.priceOldText} /></p>{/if}
       {#if product.bullets.length}
+        <h2 class="product__spec-heading">Specification</h2>
         <ul lang="en">
           {#each product.bullets as bullet}
             <li>{bullet}</li>
           {/each}
         </ul>
       {:else}
-        <p>{product.descId}</p>
+        <p lang="id">{description.body}</p>
       {/if}
     </div>
   </div>
+
+  <!-- Without bullets the description already fills the copy column above. -->
+  {#if (product.bullets.length && description.body) || description.notes.length}
+    <section class="product__about" aria-label="Deskripsi produk">
+      {#if product.bullets.length && description.body}<div>
+        <h2 id="description-heading" class="product__section-heading">Deskripsi Produk</h2>
+        <p bind:this={descEl} id="product-description" lang="id" class="product__desc" class:is-clamped={!descOpen} class:has-more={descClamped && !descOpen}>{description.body}</p>
+        {#if descClamped || descOpen}
+          <button type="button" class="product__more" aria-expanded={descOpen} aria-controls="product-description" onclick={() => (descOpen = !descOpen)}>{descOpen ? 'Tutup' : 'Baca selengkapnya'}</button>
+        {/if}
+      </div>{/if}
+      {#if description.notes.length}
+        <div class="product__notes">
+          <h3>Catatan</h3>
+          <ol lang="id">{#each description.notes as note}<li>{note}</li>{/each}</ol>
+        </div>
+      {/if}
+    </section>
+  {/if}
 
   {#if sizeChart}
     <details class="product__section" open>
@@ -254,6 +295,33 @@ h1 { margin: 0 0 24px; }
 .product__copy p { margin: 0; }
 .product__copy .product__price { margin: -14px 0 16px; }
 .product__section { margin-top: clamp(48px, 7vw, 88px); }
+.product__spec-heading { margin: 0 0 8px; font-family: "Fraunces", var(--serif); font-weight: 400; font-size: 0.95em; }
+.product__thumbs { grid-column: 2; display: flex; gap: 8px; margin-top: 12px; overflow-x: auto; scrollbar-width: none; }
+.product__thumb { flex: 0 0 64px; padding: 0; border: 1px solid transparent; background: none; opacity: 0.6; }
+.product__thumb[aria-current="true"] { border-color: var(--ink); opacity: 1; }
+.product__thumb img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; }
+.product__about {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: clamp(32px, 5vw, 72px);
+  margin-top: clamp(40px, 5vw, 64px);
+  padding-top: clamp(28px, 3vw, 40px);
+  border-top: 1px solid var(--line);
+}
+.product__desc { margin: 12px 0 0; font-size: clamp(18px, 1.8vw, 21px); }
+.product__desc.is-clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.product__desc.has-more { mask-image: linear-gradient(#000 55%, transparent); }
+.product__more { min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; text-decoration: underline; text-underline-offset: 3px; }
+.product__notes { padding-top: 10px; font-size: 16px; color: var(--ink-soft); }
+.product__notes h3 { margin: 0 0 8px; font-family: "Fraunces", var(--serif); font-weight: 400; font-size: 20px; color: var(--ink); }
+.product__notes ol { margin: 0; padding-left: 1.2em; }
+.product__notes li + li { margin-top: 6px; }
 .product__section-heading {
   margin: 0;
   min-height: 44px;
@@ -358,6 +426,7 @@ a, button, summary { transition: transform 160ms var(--ease-out), opacity 160ms 
 @media (max-width: 700px) {
   .product__overview { grid-template-columns: 1fr; }
   .product__gallery { max-width: 480px; width: 100%; margin: 0 auto; }
+  .product__about { grid-template-columns: 1fr; }
   .product__variants-bar { align-items: flex-start; }
   .product__filters { justify-content: flex-start; }
   .product__filters { width: 100%; }
