@@ -60,8 +60,11 @@ a > :global(:is(img, .photo-pending)) { width: 100%; aspect-ratio: 3 / 4; object
 }
 .catalog__intro { max-width: 54ch; text-align: center; margin: -16px auto 36px; }
 .card-price { display: block; margin-top: 4px; font-size: clamp(13px, 1.4vw, 16px); line-height: 1.35; }
-@media (max-width: 359px) {
+/* Phones: two columns like marketplace apps, so photos and names stay readable. */
+@media (max-width: 600px) {
   .catalog__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .catalog__caption { font-size: 17px; }
+  .card-price { font-size: 15px; }
   li:last-child:nth-child(3n + 1) { grid-column: auto; }
   li:last-child:nth-child(odd) {
     grid-column: 1 / -1;

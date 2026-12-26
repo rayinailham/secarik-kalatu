@@ -1,6 +1,7 @@
 <script>
 import { whatsappLink } from '../contact'
 import { splitNotes } from '../description'
+import { swipeStep } from '../swipe'
 import { deriveVariantSizes, filterAndSortVariants } from '../variant-filter'
 import GalleryPreview from './GalleryPreview.svelte'
 import Price from './Price.svelte'
@@ -20,6 +21,9 @@ let nameFilter = $state('')
 let sizeFilter = $state('')
 let sortOrder = $state('default')
 let galleryOpen = $state(false)
+/** @type {{ x: number, y: number } | null} */
+let touchStart = null
+let swiped = false
 let animateGallery = $state(false)
 /** @type {Product['variants'][number] | null} */
 let selectedVariant = $state(null)
@@ -75,7 +79,16 @@ function movePhoto(direction) {
             class="product__photo-btn"
             aria-haspopup="dialog"
             aria-label={`Perbesar foto ${title}, foto ${photoIndex + 1}`}
+            ontouchstart={(event) => { swiped = false; touchStart = { x: event.touches[0].clientX, y: event.touches[0].clientY } }}
+            ontouchend={(event) => {
+              const touch = event.changedTouches[0]
+              const step = touchStart && photos.length > 1 ? swipeStep(touch.clientX - touchStart.x, touch.clientY - touchStart.y) : 0
+              touchStart = null
+              if (step) { swiped = true; movePhoto(step) }
+            }}
             onclick={(event) => {
+              // the click that ends a swipe changes the photo instead of opening the preview
+              if (swiped) { swiped = false; return }
               event.currentTarget.focus({ preventScroll: true })
               animateGallery = event.detail > 0
               galleryOpen = true
@@ -90,6 +103,7 @@ function movePhoto(direction) {
               </svg>
             </span>
           </button>
+          {#if photos.length > 1}<span class="product__photo-count" aria-hidden="true">{photoIndex + 1}/{photos.length}</span>{/if}
         {:else}
           <ProductPhoto src={null} alt={`${title}, foto ${photoIndex + 1}`} eager />
         {/if}
@@ -285,6 +299,7 @@ function movePhoto(direction) {
   pointer-events: none;
   transition: opacity 160ms var(--ease-out);
 }
+.product__photo-count { display: none; }
 .product__arrow { grid-row: 1; width: 44px; height: 44px; padding: 0; font-size: 48px; line-height: 1; }
 .product__arrow--prev { grid-column: 1; }
 .product__arrow--next { grid-column: 3; }
@@ -429,13 +444,21 @@ a, button, summary { transition: transform 160ms var(--ease-out), opacity 160ms 
 }
 @media (max-width: 700px) {
   .product__overview { grid-template-columns: 1fr; }
-  .product__gallery { max-width: 480px; width: 100%; margin: 0 auto; }
+  /* Phones: edge-to-edge photo, swipe instead of arrows, "1/2" counter like marketplace apps. */
+  .product__gallery { grid-template-columns: minmax(0, 1fr); width: 100%; }
+  .product__arrow { display: none; }
+  .product__photo, .product__thumbs { grid-column: 1; }
+  .product__photo { margin-inline: calc(var(--gutter) * -1); touch-action: pan-y; }
+  .product__photo-count { display: block; position: absolute; left: 12px; bottom: 12px; padding: 2px 10px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 72%, transparent); color: var(--bg); font-size: 14px; line-height: 1.6; pointer-events: none; }
+  /* columns size to their text so "15 x 22 cm (A5)" stays on one line */
+  table { table-layout: auto; min-width: 0; }
+  th, td { padding: 10px 8px; font-size: 16px; white-space: nowrap; overflow-wrap: normal; }
   .product__about { grid-template-columns: 1fr; }
   .product__variants-bar { align-items: flex-start; }
   .product__filters { justify-content: flex-start; }
   .product__filters { width: 100%; }
   .product__name-filter { flex-basis: 100%; }
-  .product__variants { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 14px; }
+  .product__variants { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 16px; }
   .product__variant { font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -158,7 +158,12 @@ a > :global(:is(img, .photo-pending)) { width: 100%; height: auto; aspect-ratio:
 @media (hover: hover) and (pointer: fine) { a:hover, button:enabled:hover { opacity: 0.9; } }
 @media (max-width: 600px) {
   .highlights { padding-inline: 8px; }
-  .highlights__track { grid-auto-columns: 76%; column-gap: 16px; }
+  /* two whole cards per view: no half-cut neighbours, names wrap instead of being clipped */
+  .highlights__carousel { grid-template-columns: 32px minmax(0, 1fr) 32px; gap: 0; }
+  .highlights__arrow { width: 32px; font-size: 40px; }
+  .highlights__track { grid-auto-columns: calc((100% - 12px) / 2); column-gap: 12px; padding-inline: 0; scroll-padding-inline: 0; }
+  .highlights__caption { margin-top: 12px; font-size: 17px; white-space: normal; text-wrap: balance; }
+  .card-price { font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) { a, button { transition: none; } }
 </style>
