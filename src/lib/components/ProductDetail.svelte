@@ -254,6 +254,12 @@ function movePhoto(direction) {
     {/if}
   </section>
 
+  <!-- Phones: marketplace-style bottom bar, so asking or picking a piece is one thumb away at any scroll depth. -->
+  <div class="product__buybar">
+    <a class="product__buybar-ask" href={whatsappLink(settings.whatsapp, `hai kak! aku mau tanya soal ${title}`)} target="_blank" rel="noopener noreferrer">Tanya MinKala</a>
+    {#if variants.length}<a class="product__buybar-pick" href="#available-pieces-heading">Pilih Piece</a>{/if}
+  </div>
+
   {#if galleryOpen && activePhoto}
     <GalleryPreview
       {title}
@@ -299,7 +305,8 @@ function movePhoto(direction) {
   pointer-events: none;
   transition: opacity 160ms var(--ease-out);
 }
-.product__photo-count { display: none; }
+.product__photo-count, .product__buybar { display: none; }
+#available-pieces-heading { scroll-margin-top: calc(var(--site-nav-height) + 16px); }
 .product__arrow { grid-row: 1; width: 44px; height: 44px; padding: 0; font-size: 48px; line-height: 1; }
 .product__arrow--prev { grid-column: 1; }
 .product__arrow--next { grid-column: 3; }
@@ -452,6 +459,12 @@ a, button, summary { transition: transform 160ms var(--ease-out), opacity 160ms 
   .product__photo-count { display: block; position: absolute; left: 12px; bottom: 12px; padding: 2px 10px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 72%, transparent); color: var(--bg); font-size: 14px; line-height: 1.6; pointer-events: none; }
   /* columns size to their text so "15 x 22 cm (A5)" stays on one line */
   table { table-layout: auto; min-width: 0; }
+  .product__buybar { display: flex; gap: 10px; position: fixed; inset: auto 0 0; z-index: 20; padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--bg); border-top: 1px solid var(--line); }
+  .product__buybar a { flex: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 48px; border: 1px solid var(--ink); font-size: 18px; }
+  .product__buybar-pick, .product__buybar-ask:only-child { background: var(--ink); color: var(--bg); }
+  .product__buybar a:active { transform: scale(0.97); }
+  /* keep the footer's last line clear of the bar */
+  :global(body:has(.product__buybar)) { padding-bottom: calc(69px + env(safe-area-inset-bottom, 0px)); }
   th, td { padding: 10px 8px; font-size: 16px; white-space: nowrap; overflow-wrap: normal; }
   .product__about { grid-template-columns: 1fr; }
   .product__variants-bar { align-items: flex-start; }
