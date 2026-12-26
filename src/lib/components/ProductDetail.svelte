@@ -123,6 +123,15 @@ function movePhoto(direction) {
     <div class="product__copy">
       <h1 id="product-heading" tabindex="-1">{title}</h1>
       {#if product.priceText}<p class="product__price"><Price now={product.priceText} old={product.priceOldText} /></p>{/if}
+      {#if variants.length}
+        <!-- Phones: a marketplace-style variant strip above the fold, so shoppers see the pieces exist before scrolling. -->
+        <a class="product__pieces-link" href="#available-pieces-heading">
+          <span class="product__pieces-thumbs" aria-hidden="true">
+            {#each variants.slice(0, 5) as variant (variant.id)}<img src={variant.thumbnail} alt="" width="44" height="58" loading="lazy" decoding="async" />{/each}
+          </span>
+          <span>{variants.length} {variants.length === 1 ? 'piece' : 'pieces'} ›</span>
+        </a>
+      {/if}
       {#if product.bullets.length}
         <h2 class="product__spec-heading">Specification</h2>
         <ul lang="en">
@@ -256,7 +265,13 @@ function movePhoto(direction) {
 
   <!-- Phones: marketplace-style bottom bar, so asking or picking a piece is one thumb away at any scroll depth. -->
   <div class="product__buybar">
-    <a class="product__buybar-ask" href={whatsappLink(settings.whatsapp, `hai kak! aku mau tanya soal ${title}`)} target="_blank" rel="noopener noreferrer">Tanya MinKala</a>
+    <a class="product__buybar-ask" href={whatsappLink(settings.whatsapp, `hai kak! aku mau tanya soal ${title}`)} target="_blank" rel="noopener noreferrer">
+      <svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M27.5 15.5a12 12 0 0 1-17.9 10.4L3 28l2-6.4a12 12 0 1 1 22.5-6.1Z" />
+        <path d="M11 9c-4 4 7 15 11 10l-4-3-2 2-3-3 2-2-3-4Z" stroke-linejoin="round" />
+      </svg>
+      Tanya MinKala
+    </a>
     {#if variants.length}<a class="product__buybar-pick" href="#available-pieces-heading">Pilih Piece</a>{/if}
   </div>
 
@@ -305,7 +320,7 @@ function movePhoto(direction) {
   pointer-events: none;
   transition: opacity 160ms var(--ease-out);
 }
-.product__photo-count, .product__buybar { display: none; }
+.product__photo-count, .product__buybar, .product__pieces-link { display: none; }
 #available-pieces-heading { scroll-margin-top: calc(var(--site-nav-height) + 16px); }
 .product__arrow { grid-row: 1; width: 44px; height: 44px; padding: 0; font-size: 48px; line-height: 1; }
 .product__arrow--prev { grid-column: 1; }
@@ -454,13 +469,28 @@ a, button, summary { transition: transform 160ms var(--ease-out), opacity 160ms 
   /* Phones: edge-to-edge photo, swipe instead of arrows, "1/2" counter like marketplace apps. */
   .product__gallery { grid-template-columns: minmax(0, 1fr); width: 100%; }
   .product__arrow { display: none; }
-  .product__photo, .product__thumbs { grid-column: 1; }
+  .product__photo { grid-column: 1; }
+  /* the "1/2" counter and swipe replace photo thumbs, leaving one strip (the pieces) under the photo */
+  .product__thumbs { display: none; }
   .product__photo { margin-inline: calc(var(--gutter) * -1); touch-action: pan-y; }
   .product__photo-count { display: block; position: absolute; left: 12px; bottom: 12px; padding: 2px 10px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 72%, transparent); color: var(--bg); font-size: 14px; line-height: 1.6; pointer-events: none; }
   /* columns size to their text so "15 x 22 cm (A5)" stays on one line */
   table { table-layout: auto; min-width: 0; }
   .product__buybar { display: flex; gap: 10px; position: fixed; inset: auto 0 0; z-index: 20; padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--bg); border-top: 1px solid var(--line); }
-  .product__buybar a { flex: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 48px; border: 1px solid var(--ink); font-size: 18px; }
+  .product__buybar a { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 1px solid var(--ink); font-size: 16px; }
+  /* Phone type scale, measured against Tokopedia's mobile product page (body 14px, price 20px): our serif runs wide, so 16px body. */
+  .product { padding-top: 4px; }
+  .product__back { min-height: 40px; margin-bottom: 4px; font-size: 18px; }
+  .product__copy { display: flex; flex-direction: column; font-size: 16px; }
+  .product__copy h1 { order: -2; margin: 0 0 4px; font-size: 24px; line-height: 1.2; }
+  /* price, name, then the pieces strip: Tokopedia's order, and price + name stay above the bar on a 390x844 phone */
+  .product__copy .product__price { order: -2; margin: 0 0 8px; font-size: 22px; }
+  .product__pieces-link { order: -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin: 0 0 20px; font-size: 15px; }
+  .product__pieces-thumbs { display: flex; gap: 6px; }
+  .product__pieces-thumbs img { width: 44px; height: 58px; object-fit: cover; background: var(--bg-soft); }
+  .product__desc { font-size: 16px; }
+  .product__section-heading { font-size: 21px; }
+  .product__variant { font-size: 16px; }
   .product__buybar-pick, .product__buybar-ask:only-child { background: var(--ink); color: var(--bg); }
   .product__buybar a:active { transform: scale(0.97); }
   /* keep the footer's last line clear of the bar */
@@ -472,7 +502,6 @@ a, button, summary { transition: transform 160ms var(--ease-out), opacity 160ms 
   .product__filters { width: 100%; }
   .product__name-filter { flex-basis: 100%; }
   .product__variants { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 16px; }
-  .product__variant { font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   a, button, summary, summary > span, .product__zoom-hint, .product__filter { transition: none; }
